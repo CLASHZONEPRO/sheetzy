@@ -1,0 +1,5381 @@
+/* ===== engine.js ===== */
+/* SheetDost - formula engine (own code, no external libs) */
+(function (root) {
+  'use strict';
+
+  // ---------- error type ----------
+  function XErr(code, msg) { this.code = code; this.msg = msg; }
+  XErr.prototype.toString = function () { return this.code; };
+  function err(code, msg) { return new XErr(code, msg || code); }
+  function isErr(v) { return v instanceof XErr; }
+
+  // ---------- ref helpers ----------
+  function colToNum(letters) {
+    var n = 0;
+    letters = letters.toUpperCase();
+    for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+    return n; // 1-based
+  }
+  function numToCol(n) {
+    var s = '';
+    while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function refStr(c, r) { return numToCol(c) + r; }
+  var REF_RE = /^(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})$/;
+  function parseRef(s) {
+    var m = REF_RE.exec(s);
+    if (!m) return null;
+    var c = colToNum(m[2]), r = parseInt(m[4], 10);
+    if (r < 1 || c < 1) return null;
+    return { c: c, r: r, ac: !!m[1], ar: !!m[3] };
+  }
+
+  // ---------- tokenizer ----------
+  var T_NUM = 'num', T_STR = 'str', T_REF = 'ref', T_RANGE = 'range',
+    T_FUNC = 'func', T_OP = 'op', T_PAREN = 'paren', T_BOOL = 'bool';
+
+  function tokenize(src) {
+    var i = 0, n = src.length, out = [];
+    while (i < n) {
+      var ch = src[i];
+      if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') { i++; continue; }
+      // string literal
+      if (ch === '"') {
+        var s = '', j = i + 1;
+        while (j < n) {
+          if (src[j] === '"') {
+            if (src[j + 1] === '"') { s += '"'; j += 2; continue; }
+            break;
+          }
+          s += src[j]; j++;
+        }
+        if (j >= n) throw err('#FORMULA', 'Quote band nahi hua: formula mein " khatam nahi hua');
+        out.push({ t: T_STR, v: s });
+        i = j + 1; continue;
+      }
+      // number
+      if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+        var m = /^[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?/.exec(src.slice(i));
+        out.push({ t: T_NUM, v: parseFloat(m[0]) });
+        i += m[0].length; continue;
+      }
+      // operators
+      if ('+-*/^&%'.indexOf(ch) >= 0) { out.push({ t: T_OP, v: ch }); i++; continue; }
+      if (ch === '=' || ch === '<' || ch === '>') {
+        var two = src.slice(i, i + 2);
+        if (two === '<=' || two === '>=' || two === '<>') { out.push({ t: T_OP, v: two }); i += 2; continue; }
+        out.push({ t: T_OP, v: ch }); i++; continue;
+      }
+      if (ch === '(' || ch === ')' || ch === ',' || ch === ':' || ch === '!') {
+        out.push({ t: T_PAREN, v: ch }); i++; continue;
+      }
+      // sheet-quoted name 'Sheet 1'!
+      if (ch === "'") {
+        var nm = '', k = i + 1;
+        while (k < n && src[k] !== "'") { nm += src[k]; k++; }
+        out.push({ t: T_REF, v: nm, sheet: true });
+        i = k + 1; continue;
+      }
+      // cell ref with optional $ anchors ($A$1, A$1, $A1)
+      var refm = /^\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?![\w(])/.exec(src.slice(i));
+      if (refm && parseRef(refm[0])) {
+        var after = src.slice(i + refm[0].length).replace(/^\s+/, '');
+        if (after[0] !== '(' && after[0] !== '!') {
+          out.push({ t: T_REF, v: refm[0] });
+          i += refm[0].length;
+          continue;
+        }
+      }
+      // identifier: ref, function, bool, or sheet name
+      var idm = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(src.slice(i));
+      if (!idm) throw err('#FORMULA', 'Formula mein "' + ch + '" samajh nahi aaya');
+      var word = idm[0];
+      i += word.length;
+      var rest = src.slice(i).replace(/^\s+/, '');
+      if (rest[0] === '(') { out.push({ t: T_FUNC, v: word.toUpperCase() }); continue; }
+      if (rest[0] === '!') { out.push({ t: T_REF, v: word, sheet: true }); continue; }
+      var up = word.toUpperCase();
+      if (up === 'TRUE' || up === 'FALSE') { out.push({ t: T_BOOL, v: up === 'TRUE' }); continue; }
+      if (parseRef(word)) { out.push({ t: T_REF, v: up }); continue; }
+      throw err('#NAME', 'Naam samajh nahi aaya: ' + word + ' (cell ka naam A1 jaisa hota hai)');
+    }
+    return out;
+  }
+
+  var AST_CACHE = new Map();
+  function parseCached(src) {
+    var hit = AST_CACHE.get(src);
+    if (hit) return hit;
+    var ast = parse(src);
+    if (AST_CACHE.size > 400) AST_CACHE.clear();
+    AST_CACHE.set(src, ast);
+    return ast;
+  }
+
+  // ---------- parser (recursive descent) ----------
+  function parse(src) {
+    var tk = tokenize(src), pos = 0;
+    function peek() { return tk[pos]; }
+    function next() { return tk[pos++]; }
+    function expect(v) {
+      var t = tk[pos];
+      if (!t || t.v !== v) throw err('#FORMULA', 'Formula mein "' + v + '" chahiye');
+      pos++;
+    }
+    function isOp(v) { var t = tk[pos]; return t && t.t === T_OP && t.v === v; }
+
+    function parseExpr() { return parseCompare(); }
+    function parseCompare() {
+      var left = parseConcat();
+      while (pos < tk.length && tk[pos].t === T_OP && ['=', '<>', '<', '>', '<=', '>='].indexOf(tk[pos].v) >= 0) {
+        var op = next().v;
+        left = { k: 'bin', op: op, l: left, r: parseConcat() };
+      }
+      return left;
+    }
+    function parseConcat() {
+      var left = parseAdd();
+      while (isOp('&')) { next(); left = { k: 'bin', op: '&', l: left, r: parseAdd() }; }
+      return left;
+    }
+    function parseAdd() {
+      var left = parseMul();
+      while (pos < tk.length && tk[pos].t === T_OP && (tk[pos].v === '+' || tk[pos].v === '-')) {
+        var op = next().v;
+        left = { k: 'bin', op: op, l: left, r: parseMul() };
+      }
+      return left;
+    }
+    function parseMul() {
+      var left = parsePow();
+      while (pos < tk.length && tk[pos].t === T_OP && (tk[pos].v === '*' || tk[pos].v === '/' || tk[pos].v === '%')) {
+        var op = next().v;
+        left = { k: 'bin', op: op, l: left, r: parsePow() };
+      }
+      return left;
+    }
+    function parsePow() {
+      var left = parseUnary();
+      while (isOp('^')) { next(); left = { k: 'bin', op: '^', l: left, r: parseUnary() }; }
+      return left;
+    }
+    function parseUnary() {
+      if (isOp('-')) { next(); return { k: 'neg', v: parseUnary() }; }
+      if (isOp('+')) { next(); return parseUnary(); }
+      return parsePostfix();
+    }
+    function parsePostfix() {
+      var v = parsePrimary();
+      while (isOp('%')) { next(); v = { k: 'pct', v: v }; }
+      return v;
+    }
+    function parsePrimary() {
+      var t = next();
+      if (!t) throw err('#FORMULA', 'Formula adhura hai');
+      if (t.t === T_NUM) return { k: 'num', v: t.v };
+      if (t.t === T_STR) return { k: 'str', v: t.v };
+      if (t.t === T_BOOL) return { k: 'bool', v: t.v };
+      if (t.t === T_PAREN && t.v === '(') {
+        var e = parseExpr();
+        expect(')');
+        return e;
+      }
+      if (t.t === T_REF) {
+        var sheet = null;
+        if (t.sheet) { expect('!'); sheet = t.v; t = next(); if (!t || t.t !== T_REF) throw err('#FORMULA', 'Sheet ke baad cell ka naam chahiye'); }
+        var a = parseRef(t.v);
+        if (!a) throw err('#NAME', 'Cell ka naam galat hai: ' + t.v);
+        // range?
+        var t2 = peek();
+        if (t2 && t2.t === T_PAREN && t2.v === ':') {
+          next();
+          var b = next();
+          if (!b || b.t !== T_REF) throw err('#FORMULA', 'Range ke baad cell ka naam chahiye');
+          var bb = parseRef(b.v);
+          if (!bb) throw err('#NAME', 'Cell ka naam galat hai: ' + b.v);
+          return { k: 'range', a: a, b: bb, sheet: sheet };
+        }
+        return { k: 'ref', a: a, sheet: sheet };
+      }
+      if (t.t === T_FUNC) {
+        expect('(');
+        var args = [];
+        var t3 = peek();
+        if (t3 && t3.t === T_PAREN && t3.v === ')') { next(); return { k: 'call', name: t.v, args: args }; }
+        for (;;) {
+          if (peek() && peek().t === T_PAREN && peek().v === ',') { args.push({ k: 'blank' }); next(); continue; }
+          if (peek() && peek().t === T_PAREN && peek().v === ')') { args.push({ k: 'blank' }); break; }
+          args.push(parseExpr());
+          var t4 = peek();
+          if (t4 && t4.t === T_PAREN && t4.v === ',') { next(); continue; }
+          break;
+        }
+        expect(')');
+        return { k: 'call', name: t.v, args: args };
+      }
+      throw err('#FORMULA', 'Formula mein "' + t.v + '" galat jagah hai');
+    }
+
+    var ast = parseExpr();
+    if (pos < tk.length) throw err('#FORMULA', 'Formula ke aage kuch extra likha hai: ' + tk[pos].v);
+    return ast;
+  }
+
+  // ---------- coercion ----------
+  function toNum(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    if (isErr(v)) return v;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    if (typeof v === 'string') {
+      var s = v.trim().replace(/[₹,\s]/g, '');
+      if (s === '') return 0;
+      var pct = /%$/.test(s);
+      if (pct) s = s.slice(0, -1);
+      var num = Number(s);
+      if (isNaN(num)) return err('#VALUE', 'Number nahi hai: "' + v + '"');
+      return pct ? num / 100 : num;
+    }
+    return err('#VALUE', 'Number nahi hai');
+  }
+  function toStr(v) {
+    if (v === null || v === undefined) return '';
+    if (isErr(v)) return v.code;
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    if (typeof v === 'number') return fmtGeneral(v);
+    return String(v);
+  }
+  function toBool(v) {
+    if (isErr(v)) return v;
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return v !== 0;
+    if (v === null || v === undefined || v === '') return false;
+    var s = String(v).trim().toUpperCase();
+    if (s === 'TRUE' || s === '1') return true;
+    if (s === 'FALSE' || s === '0' || s === '') return false;
+    return err('#VALUE', 'TRUE/FALSE chahiye');
+  }
+  function fmtGeneral(n) {
+    if (!isFinite(n)) return String(n);
+    if (Number.isInteger(n)) return String(n);
+    var s = String(Math.round(n * 1e10) / 1e10);
+    return s;
+  }
+
+  // ---------- functions ----------
+  function flat(args) {
+    var out = [];
+    (function walk(list) {
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (Array.isArray(a)) walk(a); else out.push(a);
+      }
+    })(args);
+    return out;
+  }
+  function numbers(args) {
+    var f = flat(args), out = [];
+    for (var i = 0; i < f.length; i++) {
+      var v = f[i];
+      if (isErr(v)) return v;
+      if (typeof v === 'number') out.push(v);
+      else if (typeof v === 'boolean') out.push(v ? 1 : 0);
+      else if (typeof v === 'string' && v.trim() !== '') {
+        var n = toNum(v);
+        if (!isErr(n)) out.push(n);
+      }
+    }
+    return out;
+  }
+  function need(args, min, name) {
+    if (args.length < min) throw err('#ARGS', name + ' ko kam se kam ' + min + ' value chahiye');
+  }
+  function dateSerial(d) {
+    // Excel epoch 1899-12-30
+    var ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return Math.round(ms / 86400000) + 25569;
+  }
+  function serialToDate(n) {
+    var ms = (n - 25569) * 86400000;
+    var d = new Date(ms);
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+
+  var FUNCS = {
+    SUM: function (a) { var n = numbers(a); if (isErr(n)) return n; var s = 0; for (var i = 0; i < n.length; i++) s += n[i]; return s; },
+    AVERAGE: function (a) { var n = numbers(a); if (isErr(n)) return n; if (!n.length) return err('#DIV/0', 'Aaj koi number nahi mila average ke liye'); var s = 0; for (var i = 0; i < n.length; i++) s += n[i]; return s / n.length; },
+    COUNT: function (a) { var f = flat(a), c = 0; for (var i = 0; i < f.length; i++) if (typeof f[i] === 'number') c++; return c; },
+    COUNTA: function (a) { var f = flat(a), c = 0; for (var i = 0; i < f.length; i++) { var v = f[i]; if (v !== null && v !== undefined && v !== '') c++; } return c; },
+    COUNTIF: function (a) {
+      var range = a[0], crit = a[1];
+      if (!Array.isArray(range)) return err('#VALUE', 'COUNTIF ko pehle range do (jaise A1:A10)');
+      var f = flat([range]), c = 0;
+      for (var i = 0; i < f.length; i++) if (matchCriteria(f[i], crit)) c++;
+      return c;
+    },
+    SUMIF: function (a) {
+      var range = a[0], crit = a[1], sumRange = a[2] || a[0];
+      var r = flat([range]), s = flat([sumRange]), total = 0;
+      for (var i = 0; i < r.length; i++) if (matchCriteria(r[i], crit)) { var n = toNum(s[i]); if (!isErr(n)) total += n; }
+      return total;
+    },
+    MIN: function (a) { var n = numbers(a); if (isErr(n)) return n; if (!n.length) return 0; return Math.min.apply(null, n); },
+    MAX: function (a) { var n = numbers(a); if (isErr(n)) return n; if (!n.length) return 0; return Math.max.apply(null, n); },
+    IF: function (a) {
+      need(a, 2, 'IF');
+      var c = toBool(a[0]);
+      if (isErr(c)) return c;
+      return c ? (a[1] === undefined ? true : a[1]) : (a[2] === undefined ? false : a[2]);
+    },
+    ROUND: function (a) { need(a, 1, 'ROUND'); var v = toNum(a[0]); if (isErr(v)) return v; var d = a[1] === undefined ? 0 : toNum(a[1]); if (isErr(d)) return d; var p = Math.pow(10, d); return Math.round((v + (v >= 0 ? 1e-12 : -1e-12)) * p) / p; },
+    ROUNDUP: function (a) {
+      var v = toNum(a[0]), d = a[1] === undefined ? 0 : toNum(a[1]);
+      if (isErr(v)) return v; if (isErr(d)) return d;
+      var p = Math.pow(10, d), sign = v < 0 ? -1 : 1;
+      return sign * Math.ceil(Math.abs(v) * p - 1e-9) / p;
+    },
+    ROUNDDOWN: function (a) {
+      var v = toNum(a[0]), d = a[1] === undefined ? 0 : toNum(a[1]);
+      if (isErr(v)) return v; if (isErr(d)) return d;
+      var p = Math.pow(10, d), sign = v < 0 ? -1 : 1;
+      return sign * Math.floor(Math.abs(v) * p + 1e-9) / p;
+    },
+    INT: function (a) { var v = toNum(a[0]); return isErr(v) ? v : Math.floor(v); },
+    ABS: function (a) { var v = toNum(a[0]); return isErr(v) ? v : Math.abs(v); },
+    SQRT: function (a) { var v = toNum(a[0]); if (isErr(v)) return v; if (v < 0) return err('#NUM', 'Negative number ka square root nahi nikalta'); return Math.sqrt(v); },
+    POWER: function (a) { var x = toNum(a[0]), y = toNum(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; return Math.pow(x, y); },
+    MOD: function (a) {
+      var x = toNum(a[0]), y = toNum(a[1]);
+      if (isErr(x)) return x; if (isErr(y)) return y;
+      if (y === 0) return err('#DIV/0', '0 se divide nahi kar sakte');
+      return x - y * Math.floor(x / y);   // Excel: result ka sign divisor jaisa
+    },
+    TODAY: function () { return dateSerial(new Date()); },
+    NOW: function () { var d = new Date(); return dateSerial(d) + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; },
+    LEN: function (a) { return toStr(a[0]).length; },
+    CONCAT: function (a) { var f = flat(a), s = ''; for (var i = 0; i < f.length; i++) s += toStr(f[i]); return s; },
+    CONCATENATE: function (a) { return FUNCS.CONCAT(a); },
+    TEXTJOIN: function (a) {
+      var sep = toStr(a[0]);
+      var ignore = a.length > 1 ? toBool(a[1]) : true;
+      if (isErr(ignore)) ignore = true;
+      var f = flat(a.slice(2)), parts = [];
+      for (var i = 0; i < f.length; i++) {
+        var v = f[i];
+        if (ignore && (v === null || v === undefined || v === '')) continue;
+        parts.push(v === null || v === undefined ? '' : toStr(v));
+      }
+      return parts.join(sep);
+    },
+    UPPER: function (a) { return toStr(a[0]).toUpperCase(); },
+    LOWER: function (a) { return toStr(a[0]).toLowerCase(); },
+    PROPER: function (a) { return toStr(a[0]).replace(/\w\S*/g, function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); }); },
+    TRIM: function (a) { return toStr(a[0]).replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' '); },
+    LEFT: function (a) { var s = toStr(a[0]); var n = a[1] === undefined ? 1 : toNum(a[1]); if (isErr(n)) return n; return s.slice(0, Math.max(0, n)); },
+    RIGHT: function (a) { var s = toStr(a[0]); var n = a[1] === undefined ? 1 : toNum(a[1]); if (isErr(n)) return n; return n <= 0 ? '' : s.slice(-n); },
+    MID: function (a) { var s = toStr(a[0]); var st = toNum(a[1]), ln = toNum(a[2]); if (isErr(st)) return st; if (isErr(ln)) return ln; return s.substr(Math.max(0, st - 1), Math.max(0, ln)); },
+    FIND: function (a) { var f = toStr(a[0]), s = toStr(a[1]); var i = s.indexOf(f); return i < 0 ? err('#N/A', 'Ye shabd nahi mila: ' + f) : i + 1; },
+    SUBSTITUTE: function (a) { return toStr(a[0]).split(toStr(a[1])).join(toStr(a[2])); },
+    REPT: function (a) { var n = toNum(a[1]); if (isErr(n)) return n; return new Array(Math.min(1000, Math.max(0, n)) + 1).join(toStr(a[0])); },
+    AND: function (a) { var f = flat(a); for (var i = 0; i < f.length; i++) { var b = toBool(f[i]); if (isErr(b)) return b; if (!b) return false; } return true; },
+    OR: function (a) { var f = flat(a); for (var i = 0; i < f.length; i++) { var b = toBool(f[i]); if (isErr(b)) return b; if (b) return true; } return false; },
+    NOT: function (a) { var b = toBool(a[0]); return isErr(b) ? b : !b; },
+    ISBLANK: function (a) { var v = a[0]; return v === null || v === undefined || v === ''; },
+    ISNUMBER: function (a) { return typeof a[0] === 'number'; },
+    ISERROR: function (a) { return isErr(a[0]); },
+    IFERROR: function (a) { return isErr(a[0]) ? a[1] : a[0]; },
+    MEDIAN: function (a) { var n = numbers(a); if (isErr(n)) return n; if (!n.length) return err('#NUM', 'Median ke liye number chahiye'); n.sort(function (x, y) { return x - y; }); var m = Math.floor(n.length / 2); return n.length % 2 ? n[m] : (n[m - 1] + n[m]) / 2; },
+    STDEV: function (a) { var n = numbers(a); if (isErr(n)) return n; if (n.length < 2) return err('#DIV/0', 'STDEV ke liye 2 ya zyada number chahiye'); var m = n.reduce(function (x, y) { return x + y; }, 0) / n.length; var v = n.reduce(function (x, y) { return x + (y - m) * (y - m); }, 0) / (n.length - 1); return Math.sqrt(v); },
+    PERCENT: function (a) { var v = toNum(a[0]); return isErr(v) ? v : v / 100; },
+    DATE: function (a) { var y = toNum(a[0]), m = toNum(a[1]), d = toNum(a[2]); if (isErr(y)) return y; return dateSerial(new Date(y, m - 1, d)); },
+    DAY: function (a) { var v = toNum(a[0]); if (isErr(v)) return v; return serialToDate(v).getDate(); },
+    MONTH: function (a) { var v = toNum(a[0]); if (isErr(v)) return v; return serialToDate(v).getMonth() + 1; },
+    YEAR: function (a) { var v = toNum(a[0]); if (isErr(v)) return v; return serialToDate(v).getFullYear(); }
+  };
+
+
+  // ---------- Phase 2: Excel ke common functions ----------
+  function flatNums(args) { var f = flat(args), out = []; for (var i = 0; i < f.length; i++) { if (isErr(f[i])) continue; if (typeof f[i] === 'number') out.push(f[i]); } return out; }
+  function colOf(matrix, i) { var out = []; for (var r = 0; r < matrix.length; r++) out.push(matrix[r][i]); return out; }
+  function asMatrix(v) { if (!Array.isArray(v)) return [[v]]; if (v.length && Array.isArray(v[0])) return v; return [v]; }
+
+  function excelText(v, fmt) {
+    if (isErr(v)) return v.code;
+    fmt = toStr(fmt);
+    var isDate = /(y|m|d)/i.test(fmt) && !/[0#]/.test(fmt);
+    if (isDate && typeof v === 'number') {
+      var d = serialToDate(v);
+      var dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'), yy = d.getFullYear();
+      return fmt.replace(/dd/i, dd).replace(/mm/i, mm).replace(/yyyy/i, String(yy)).replace(/yy/i, String(yy).slice(2));
+    }
+    var n = toNum(v);
+    if (isErr(n)) return toStr(v);
+    var dec = 0, m = /0\.(0+)/.exec(fmt);
+    if (m) dec = m[1].length;
+    var pct = fmt.indexOf('%') >= 0;
+    var val = pct ? n * 100 : n;
+    var body = val.toFixed(dec);
+    if (fmt.indexOf(',') >= 0 || fmt.indexOf('#,##') >= 0) {
+      var parts = body.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      body = parts.join('.');
+    }
+    if (fmt.indexOf('₹') >= 0 || fmt.indexOf('"₹"') >= 0) body = '₹' + body;
+    if (pct) body += '%';
+    return body;
+  }
+
+  function serialToday() { var d = new Date(); return dateSerial(d); }
+
+  Object.assign(FUNCS, {
+    VLOOKUP: function (a) {
+      var needle = a[0], table = asMatrix(a[1]), idx = toNum(a[2]), approx = a[3];
+      if (isErr(idx)) return idx;
+      if (!table.length || idx < 1) return err('#REF', 'VLOOKUP: column number galat hai');
+      if (idx > table[0].length) return err('#REF', 'VLOOKUP: itne column nahi hain');
+      for (var i = 0; i < table.length; i++) {
+        var key = table[i][0];
+        if (approx === false || approx === 0) { if (toStr(key).toLowerCase() === toStr(needle).toLowerCase()) return table[i][idx - 1]; }
+        else {
+          var k = typeof key === 'number' ? key : toNum(key);
+          var n2 = typeof needle === 'number' ? needle : toNum(needle);
+          if (!isErr(k) && !isErr(n2) && k <= n2) continue;
+          if (i === 0) return err('#N/A', 'VLOOKUP: value nahi mili');
+          return table[i - 1][idx - 1];
+        }
+      }
+      if (approx !== false && approx !== 0 && table.length) return table[table.length - 1][idx - 1];
+      return err('#N/A', 'VLOOKUP: "' + toStr(needle) + '" nahi mila');
+    },
+    HLOOKUP: function (a) {
+      var needle = a[0], table = asMatrix(a[1]), idx = toNum(a[2]), approx = a[3];
+      if (isErr(idx)) return idx;
+      if (!table.length || idx < 1) return err('#REF', 'HLOOKUP: row number galat hai');
+      var head = table[0];
+      for (var c = 0; c < head.length; c++) {
+        if (approx === false || approx === 0) { if (toStr(head[c]).toLowerCase() === toStr(needle).toLowerCase()) return (table[idx - 1] || [])[c]; }
+        else {
+          var k = typeof head[c] === 'number' ? head[c] : toNum(head[c]);
+          var n2 = typeof needle === 'number' ? needle : toNum(needle);
+          if (!isErr(k) && !isErr(n2) && k <= n2) continue;
+          if (c === 0) return err('#N/A', 'HLOOKUP: value nahi mili');
+          return (table[idx - 1] || [])[c - 1];
+        }
+      }
+      return err('#N/A', 'HLOOKUP: "' + toStr(needle) + '" nahi mila');
+    },
+    XLOOKUP: function (a) {
+      var needle = a[0], look = flat([a[1]]), ret = flat([a[2]]);
+      for (var i = 0; i < look.length; i++) {
+        if (toStr(look[i]).toLowerCase() === toStr(needle).toLowerCase()) return ret[i] === undefined ? err('#REF', 'XLOOKUP: return range chhoti hai') : ret[i];
+      }
+      return a[3] !== undefined ? a[3] : err('#N/A', 'XLOOKUP: "' + toStr(needle) + '" nahi mila');
+    },
+    INDEX: function (a) {
+      var m = asMatrix(a[0]), r = toNum(a[1]), c = a[2] === undefined ? 1 : toNum(a[2]);
+      if (isErr(r)) return r;
+      if (isErr(c)) return c;
+      if (!m.length) return err('#REF', 'INDEX: range khaali hai');
+      if (r < 1 || c < 1 || r > m.length || c > (m[0] || []).length) return err('#REF', 'INDEX: row/column range se bahar');
+      return m[r - 1][c - 1];
+    },
+    MATCH: function (a) {
+      var needle = a[0], list = flat([a[1]]), type = a[2] === undefined ? 1 : toNum(a[2]);
+      for (var i = 0; i < list.length; i++) {
+        if (type === 0) { if (toStr(list[i]).toLowerCase() === toStr(needle).toLowerCase()) return i + 1; }
+        else {
+          var v = typeof list[i] === 'number' ? list[i] : toNum(list[i]);
+          var n2 = typeof needle === 'number' ? needle : toNum(needle);
+          if (isErr(v) || isErr(n2)) continue;
+          if (type > 0 ? v > n2 : v < n2) return i === 0 ? err('#N/A', 'MATCH: nahi mila') : i;
+        }
+      }
+      if (type !== 0 && list.length) return list.length;
+      return err('#N/A', 'MATCH: "' + toStr(needle) + '" nahi mila');
+    },
+    SUMIFS: function (a) {
+      var sumR = flat([a[0]]);
+      var total = 0;
+      for (var i = 0; i < sumR.length; i++) {
+        var ok = true;
+        for (var p = 1; p + 1 < a.length; p += 2) {
+          var rng = flat([a[p]]);
+          if (!matchCriteria(rng[i], a[p + 1])) { ok = false; break; }
+        }
+        if (ok) { var n = toNum(sumR[i]); if (!isErr(n)) total += n; }
+      }
+      return total;
+    },
+    COUNTIFS: function (a) {
+      if (!a.length) return 0;
+      var first = flat([a[0]]), count = 0;
+      for (var i = 0; i < first.length; i++) {
+        var ok = true;
+        for (var p = 0; p + 1 < a.length; p += 2) {
+          var rng = flat([a[p]]);
+          if (!matchCriteria(rng[i], a[p + 1])) { ok = false; break; }
+        }
+        if (ok) count++;
+      }
+      return count;
+    },
+    AVERAGEIF: function (a) { var s = FUNCS.SUMIF(a), c = FUNCS.COUNTIF(a); if (isErr(s)) return s; if (!c) return err('#DIV/0', 'AVERAGEIF: koi value match nahi hui'); return s / c; },
+    AVERAGEIFS: function (a) {
+      var avgR = flat([a[0]]), sum = 0, cnt = 0;
+      for (var i = 0; i < avgR.length; i++) {
+        var ok = true;
+        for (var p = 1; p + 1 < a.length; p += 2) {
+          var rng = flat([a[p]]);
+          if (!matchCriteria(rng[i], a[p + 1])) { ok = false; break; }
+        }
+        if (ok) { var n = toNum(avgR[i]); if (!isErr(n)) { sum += n; cnt++; } }
+      }
+      return cnt ? sum / cnt : err('#DIV/0', 'AVERAGEIFS: koi value match nahi hui');
+    },
+    SUMPRODUCT: function (a) {
+      var lists = a.map(function (x) { return flat([x]); });
+      var n = lists[0] ? lists[0].length : 0, total = 0;
+      for (var i = 0; i < n; i++) {
+        var prod = 1;
+        for (var j = 0; j < lists.length; j++) { var v = toNum(lists[j][i]); prod *= isErr(v) ? 0 : v; }
+        total += prod;
+      }
+      return total;
+    },
+    TEXT: function (a) { return excelText(a[0], a[1]); },
+    VALUE: function (a) { return toNum(toStr(a[0]).replace(/[₹,\s%]/g, '')) ; },
+    IFS: function (a) {
+      for (var i = 0; i + 1 < a.length; i += 2) { var c = toBool(a[i]); if (isErr(c)) return c; if (c) return a[i + 1]; }
+      return err('#N/A', 'IFS: koi condition sach nahi hui');
+    },
+    SWITCH: function (a) {
+      var v = toStr(a[0]);
+      for (var i = 1; i + 1 < a.length; i += 2) if (toStr(a[i]) === v) return a[i + 1];
+      return (a.length % 2 === 0) ? a[a.length - 1] : err('#N/A', 'SWITCH: koi match nahi mila');
+    },
+    SEARCH: function (a) {
+      var f = toStr(a[0]).toLowerCase(), s = toStr(a[1]).toLowerCase();
+      var start = a[2] === undefined ? 0 : Math.max(0, toNum(a[2]) - 1);
+      var i = s.indexOf(f, start);
+      return i < 0 ? err('#VALUE', 'SEARCH: "' + f + '" nahi mila') : i + 1;
+    },
+    ISTEXT: function (a) { return typeof a[0] === 'string' && a[0] !== ''; },
+    COUNTBLANK: function (a) { var f = flat(a), c = 0; for (var i = 0; i < f.length; i++) if (f[i] === null || f[i] === undefined || f[i] === '') c++; return c; },
+    CHOOSE: function (a) { var i = toNum(a[0]); if (isErr(i)) return i; return a[i] === undefined ? err('#VALUE', 'CHOOSE: number galat hai') : a[i]; },
+    LARGE: function (a) { var n = flatNums([a[0]]).sort(function (x, y) { return y - x; }); var k = toNum(a[1]); if (isErr(k)) return k; if (k < 1 || k > n.length) return err('#NUM', 'LARGE: itni value nahi hai'); return n[k - 1]; },
+    SMALL: function (a) { var n = flatNums([a[0]]).sort(function (x, y) { return x - y; }); var k = toNum(a[1]); if (isErr(k)) return k; if (k < 1 || k > n.length) return err('#NUM', 'SMALL: itni value nahi hai'); return n[k - 1]; },
+    RANK: function (a) {
+      var v = toNum(a[0]), list = flatNums([a[1]]).sort(function (x, y) { return y - x; });
+      var pos = list.indexOf(v);
+      return pos < 0 ? err('#N/A', 'RANK: value list mein nahi hai') : pos + 1;
+    },
+    MAXIFS: function (a) {
+      var vals = flat([a[0]]), best = null;
+      for (var i = 0; i < vals.length; i++) {
+        var ok = true;
+        for (var p = 1; p + 1 < a.length; p += 2) { var rng = flat([a[p]]); if (!matchCriteria(rng[i], a[p + 1])) { ok = false; break; } }
+        if (!ok) continue;
+        var n = toNum(vals[i]); if (isErr(n)) continue;
+        if (best === null || n > best) best = n;
+      }
+      return best === null ? 0 : best;
+    },
+    MINIFS: function (a) {
+      var vals = flat([a[0]]), best = null;
+      for (var i = 0; i < vals.length; i++) {
+        var ok = true;
+        for (var p = 1; p + 1 < a.length; p += 2) { var rng = flat([a[p]]); if (!matchCriteria(rng[i], a[p + 1])) { ok = false; break; } }
+        if (!ok) continue;
+        var n = toNum(vals[i]); if (isErr(n)) continue;
+        if (best === null || n < best) best = n;
+      }
+      return best === null ? 0 : best;
+    },
+    DATEDIF: function (a) {
+      var d1 = toNum(a[0]), d2 = toNum(a[1]), unit = toStr(a[2] || 'D').toUpperCase();
+      if (isErr(d1)) return d1; if (isErr(d2)) return d2;
+      var x = serialToDate(d1), y = serialToDate(d2);
+      var days = Math.round((y - x) / 86400000);
+      if (unit === 'D') return days;
+      if (unit === 'M' || unit === 'Y') {
+        var months = (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth());
+        if (y.getDate() < x.getDate()) months--;
+        if (unit === 'M') return months;
+        return Math.floor(months / 12);
+      }
+      if (unit === 'YM') { var mm = (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()); if (y.getDate() < x.getDate()) mm--; return mm % 12; }
+      if (unit === 'MD') { var dd = y.getDate() - x.getDate(); if (dd < 0) { var pm = new Date(y.getFullYear(), y.getMonth(), 0).getDate(); dd += pm; } return dd; }
+      if (unit === 'YD') { var yd = days % 365; return yd; }
+      return err('#NUM', 'DATEDIF: unit D, M, Y, YM, MD ya YD hona chahiye');
+    },
+    EDATE: function (a) {
+      var s0 = toNum(a[0]), mth = toNum(a[1]);
+      if (isErr(s0)) return s0; if (isErr(mth)) return mth;
+      var d = serialToDate(s0);
+      return dateSerial(new Date(d.getFullYear(), d.getMonth() + mth, d.getDate()));
+    },
+    NETWORKDAYS: function (a) {
+      var s0 = toNum(a[0]), e0 = toNum(a[1]);
+      if (isErr(s0)) return s0; if (isErr(e0)) return e0;
+      var start = serialToDate(s0), end = serialToDate(e0), cnt = 0;
+      if (start > end) { var tmp = start; start = end; end = tmp; }
+      var cur = new Date(start.getTime());
+      while (cur <= end) {
+        var wd = cur.getDay();
+        if (wd !== 0 && wd !== 6) cnt++;
+        cur = new Date(cur.getTime() + 86400000);
+      }
+      return cnt;
+    },
+    FV: function (a) {
+      var r = toNum(a[0]), n = toNum(a[1]), pmt = toNum(a[2]);
+      var pv = a[3] === undefined ? 0 : toNum(a[3]);
+      var type = a[4] === undefined ? 0 : toNum(a[4]);
+      if (isErr(r)) return r; if (isErr(n)) return n; if (isErr(pmt)) return pmt; if (isErr(pv)) return pv;
+      if (r === 0) return -(pv + pmt * n);
+      var p = Math.pow(1 + r, n);
+      return -(pv * p + pmt * (1 + r * type) * (p - 1) / r);
+    },
+    PV: function (a) {
+      var r = toNum(a[0]), n = toNum(a[1]), pmt = toNum(a[2]);
+      var fv = a[3] === undefined ? 0 : toNum(a[3]);
+      var type = a[4] === undefined ? 0 : toNum(a[4]);
+      if (isErr(r)) return r; if (isErr(n)) return n; if (isErr(pmt)) return pmt;
+      if (r === 0) return -(fv + pmt * n);
+      var p = Math.pow(1 + r, n);
+      return -(fv + pmt * (1 + r * type) * (p - 1) / r) / p;
+    },
+    NPER: function (a) {
+      var r = toNum(a[0]), pmt = toNum(a[1]), pv = toNum(a[2]);
+      var fv = a[3] === undefined ? 0 : toNum(a[3]);
+      var type = a[4] === undefined ? 0 : toNum(a[4]);
+      if (isErr(r)) return r; if (isErr(pmt)) return pmt; if (isErr(pv)) return pv;
+      if (r === 0) { if (pmt === 0) return err('#NUM', 'NPER: pmt 0 nahi ho sakta'); return -(pv + fv) / pmt; }
+      var num = pmt * (1 + r * type) - fv * r;
+      var den = pmt * (1 + r * type) + pv * r;
+      if (den === 0 || num / den <= 0) return err('#NUM', 'NPER nikal nahi paya');
+      return Math.log(num / den) / Math.log(1 + r);
+    },
+    RATE: function (a) {
+      var n = toNum(a[0]), pmt = toNum(a[1]), pv = toNum(a[2]);
+      var fv = a[3] === undefined ? 0 : toNum(a[3]);
+      var type = a[4] === undefined ? 0 : toNum(a[4]);
+      var guess = a[5] === undefined ? 0.1 : toNum(a[5]);
+      if (isErr(n) || isErr(pmt) || isErr(pv)) return err('#VALUE', 'RATE: number chahiye');
+      function f(r) {
+        if (Math.abs(r) < 1e-9) return pv + pmt * n + fv;
+        var p = Math.pow(1 + r, n);
+        return pv * p + pmt * (1 + r * type) * (p - 1) / r + fv;
+      }
+      var r = guess;
+      for (var i = 0; i < 80; i++) {
+        var y = f(r);
+        var d = (f(r + 1e-6) - f(r - 1e-6)) / 2e-6;
+        if (!isFinite(y) || Math.abs(d) < 1e-12) break;
+        var step = y / d;
+        r = r - step;
+        if (r <= -0.999999) r = -0.999999;
+        if (Math.abs(step) < 1e-10) return r;
+      }
+      return isFinite(r) ? r : err('#NUM', 'RATE nikal nahi paya');
+    },
+    IPMT: function (a) {
+      var r = toNum(a[0]), per = toNum(a[1]), n = toNum(a[2]), pv = toNum(a[3]);
+      var fv = a[4] === undefined ? 0 : toNum(a[4]);
+      var type = a[5] === undefined ? 0 : toNum(a[5]);
+      if (isErr(r) || isErr(per) || isErr(n) || isErr(pv)) return err('#VALUE', 'IPMT: number chahiye');
+      if (per < 1 || per > n) return err('#NUM', 'IPMT: per 1 se n ke beech hona chahiye');
+      var payment = FUNCS.PMT([r, n, pv, fv, type]);
+      if (isErr(payment)) return payment;
+      var bal = pv;
+      for (var i = 1; i <= n; i++) {
+        var interest = (type === 1 && i === 1) ? 0 : -bal * r;
+        var principal = payment - interest;
+        if (i === per) return interest;
+        bal = bal + principal;
+      }
+      return 0;
+    },
+    PPMT: function (a) {
+      var r = toNum(a[0]), per = toNum(a[1]), n = toNum(a[2]), pv = toNum(a[3]);
+      var fv = a[4] === undefined ? 0 : toNum(a[4]);
+      var type = a[5] === undefined ? 0 : toNum(a[5]);
+      var payment = FUNCS.PMT([r, n, pv, fv, type]);
+      var interest = FUNCS.IPMT([r, per, n, pv, fv, type]);
+      if (isErr(payment)) return payment;
+      if (isErr(interest)) return interest;
+      return payment - interest;
+    },
+    NPV: function (a) {
+      var r = toNum(a[0]);
+      if (isErr(r)) return r;
+      var f = flat(a.slice(1)), total = 0;
+      for (var i = 0; i < f.length; i++) {
+        var v = toNum(f[i]);
+        if (isErr(v)) continue;
+        total += v / Math.pow(1 + r, i + 1);
+      }
+      return total;
+    },
+    IRR: function (a) {
+      var src = Array.isArray(a[0]) ? [a[0]] : a;
+      var f = flat(src).map(function (v) { return toNum(v); });
+      var guess = Array.isArray(a[0]) && a[1] !== undefined ? toNum(a[1]) : 0.1;
+      function npv(r) { var t = 0; for (var i = 0; i < f.length; i++) t += (isErr(f[i]) ? 0 : f[i]) / Math.pow(1 + r, i); return t; }
+      var lo = -0.9999, hi = 10, r = guess;
+      var flo = npv(lo), fhi = npv(hi);
+      if (flo * fhi > 0) return err('#NUM', 'IRR nikal nahi paya (cash flow check karo)');
+      for (var i = 0; i < 200; i++) {
+        var mid = (lo + hi) / 2, fm = npv(mid);
+        if (Math.abs(fm) < 1e-7) return mid;
+        if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+      }
+      return (lo + hi) / 2;
+    },
+    PMT: function (a) {
+      var rate = toNum(a[0]), nper = toNum(a[1]), pv = toNum(a[2]);
+      if (isErr(rate)) return rate; if (isErr(nper)) return nper; if (isErr(pv)) return pv;
+      if (nper === 0) return err('#NUM', 'PMT: kitni kist (nper) 0 nahi ho sakti');
+      if (rate === 0) return -pv / nper;
+      var p = Math.pow(1 + rate, nper);
+      return -(rate * pv * p) / (p - 1);
+    }
+  });
+
+  function matchCriteria(cellVal, crit) {
+    if (isErr(crit)) return false;
+    if (typeof crit === 'string') {
+      var m = /^(>=|<=|<>|>|<|=)\s*(.*)$/.exec(crit);
+      if (m) {
+        var op = m[1], rhs = m[2];
+        var rn = toNum(rhs);
+        var isNumCmp = !isErr(rn) && rhs.trim() !== '' && !isNaN(Number(rhs.trim()));
+        var a = isNumCmp ? toNum(cellVal) : toStr(cellVal).toLowerCase();
+        var b = isNumCmp ? rn : rhs.toLowerCase();
+        if (isErr(a)) return false;
+        switch (op) {
+          case '=': return a === b;
+          case '<>': return a !== b;
+          case '>': return a > b;
+          case '<': return a < b;
+          case '>=': return a >= b;
+          case '<=': return a <= b;
+        }
+      }
+      return toStr(cellVal).toLowerCase() === crit.toLowerCase();
+    }
+    if (typeof crit === 'number') return toNum(cellVal) === crit;
+    return false;
+  }
+
+  // ---------- evaluation ----------
+  function evalAst(node, ctx) {
+    switch (node.k) {
+      case 'num': return node.v;
+      case 'str': return node.v;
+      case 'bool': return node.v;
+      case 'blank': return null;
+      case 'neg': { var v = toNum(evalAst(node.v, ctx)); return isErr(v) ? v : -v; }
+      case 'pct': { var p = toNum(evalAst(node.v, ctx)); return isErr(p) ? p : p / 100; }
+      case 'ref': return ctx.getVal(node.sheet, node.a.c, node.a.r, node.a.ac, node.a.ar);
+      case 'range': {
+        var arr = [], sheet = node.sheet;
+        var c1 = Math.min(node.a.c, node.b.c), c2 = Math.max(node.a.c, node.b.c);
+        var r1 = Math.min(node.a.r, node.b.r), r2 = Math.max(node.a.r, node.b.r);
+        for (var r = r1; r <= r2; r++) {
+          var row = [];
+          for (var c = c1; c <= c2; c++) row.push(ctx.getVal(sheet, c, r));
+          arr.push(row);
+        }
+        return arr;
+      }
+      case 'call': {
+        var fn = FUNCS[node.name];
+        if (!fn && (node.name === 'ROW' || node.name === 'COLUMN' || node.name === 'ROWS' || node.name === 'COLUMNS')) {
+          if (node.args.length && node.args[0].k === 'ref') {
+            return node.name === 'ROW' ? node.args[0].a.r : node.name === 'COLUMN' ? node.args[0].a.c : 1;
+          }
+          if (node.args.length && node.args[0].k === 'range') {
+            var a0 = node.args[0];
+            if (node.name === 'ROWS') return Math.abs(a0.b.r - a0.a.r) + 1;
+            if (node.name === 'COLUMNS') return Math.abs(a0.b.c - a0.a.c) + 1;
+            return node.name === 'ROW' ? a0.a.r : a0.a.c;
+          }
+          if (!ctx.cur) return err('#VALUE', node.name + '() yahan nahi chalta');
+          return node.name === 'ROW' ? ctx.cur.r : ctx.cur.c;
+        }
+        if (!fn) throw err('#NAME', 'Aisa function nahi hai: ' + node.name);
+        var args = [];
+        for (var i = 0; i < node.args.length; i++) args.push(evalAst(node.args[i], ctx));
+        return fn(args);
+      }
+      case 'bin': {
+        if (node.op === '&') return toStr(evalAst(node.l, ctx)) + toStr(evalAst(node.r, ctx));
+        var L = evalAst(node.l, ctx), R = evalAst(node.r, ctx);
+        if (isErr(L)) return L;
+        if (isErr(R)) return R;
+        if (['=', '<>', '<', '>', '<=', '>='].indexOf(node.op) >= 0) {
+          var a, b;
+          if (typeof L === 'number' || typeof R === 'number') {
+            a = toNum(L); b = toNum(R);
+            if (isErr(a) || isErr(b)) { a = toStr(L).toLowerCase(); b = toStr(R).toLowerCase(); }
+          } else { a = toStr(L).toLowerCase(); b = toStr(R).toLowerCase(); }
+          switch (node.op) {
+            case '=': return a === b;
+            case '<>': return a !== b;
+            case '<': return a < b;
+            case '>': return a > b;
+            case '<=': return a <= b;
+            case '>=': return a >= b;
+          }
+        }
+        var x = toNum(L), y = toNum(R);
+        if (isErr(x)) return x;
+        if (isErr(y)) return y;
+        switch (node.op) {
+          case '+': return x + y;
+          case '-': return x - y;
+          case '*': return x * y;
+          case '/': return y === 0 ? err('#DIV/0', '0 se divide nahi kar sakte') : x / y;
+          case '%': return y === 0 ? err('#DIV/0', '0 se divide nahi kar sakte') : x % y;
+          case '^': return Math.pow(x, y);
+        }
+        return err('#FORMULA', 'Operator samajh nahi aaya');
+      }
+    }
+    return err('#FORMULA', 'Formula samajh nahi aaya');
+  }
+
+  // ---------- workbook evaluation ----------
+  // sheets: { name: { cells: {ref: {raw}}, rows, cols } }
+  function calcSheet(book, sheetName, cache, stack) {
+    var sheet = book.sheets[sheetName];
+    if (!sheet) return;
+    var cells = sheet.cells;
+    for (var ref in cells) {
+      if (!Object.prototype.hasOwnProperty.call(cells, ref)) continue;
+      calcCell(book, sheetName, ref, cache, stack);
+    }
+  }
+
+  function cellValue(book, sheetName, ref, cache, stack) {
+    var key = sheetName + '!' + ref;
+    if (cache.has(key)) return cache.get(key);
+    var sheet = book.sheets[sheetName];
+    var cell = sheet && sheet.cells[ref];
+    var out;
+    if (!cell || cell.raw === undefined || cell.raw === null || cell.raw === '') {
+      out = { v: null, display: '', error: null, kind: 'blank' };
+    } else if (typeof cell.raw === 'string' && cell.raw[0] === '=') {
+      out = { v: err('#CIRC', 'Formula ghoom raha hai'), display: '#CIRC!', error: 'Formula ek doosre ko ghoom raha hai (circular)', kind: 'error', formula: true };
+      cache.set(key, out);
+      if (stack.indexOf(key) >= 0) return out;
+      stack.push(key);
+      try {
+        var ast = parseCached(cell.raw.slice(1));
+        var pos = parseRef(ref);
+        var val = evalAst(ast, ctxFor(book, cache, stack, sheetName, pos));
+        if (isErr(val)) out = { v: val, display: val.code, error: val.msg, kind: 'error', formula: true };
+        else out = { v: val, display: null, error: null, kind: typeof val === 'number' ? 'number' : typeof val === 'boolean' ? 'bool' : 'text', formula: true };
+      } catch (e) {
+        if (e instanceof XErr) out = { v: e, display: e.code, error: e.msg, kind: 'error', formula: true };
+        else out = { v: err('#FORMULA', String(e && e.message || e)), display: '#FORMULA!', error: 'Formula mein galti hai', kind: 'error', formula: true };
+      }
+      stack.pop();
+      cache.set(key, out);
+      return out;
+    } else {
+      var raw = cell.raw;
+      if (cell.type === 'number' || (typeof raw === 'string' && raw.trim() !== '' && !isNaN(Number(raw.replace(/[₹,\s]/g, ''))))) {
+        var num = Number(String(raw).replace(/[₹,\s]/g, ''));
+        if (!isNaN(num)) out = { v: num, display: null, error: null, kind: 'number' };
+        else out = { v: raw, display: null, error: null, kind: 'text' };
+      } else {
+        out = { v: raw, display: null, error: null, kind: 'text' };
+      }
+    }
+    cache.set(key, out);
+    return out;
+  }
+
+  function ctxFor(book, cache, stack, ownSheet, curPos) {
+    return {
+      cur: curPos || null,
+      getVal: function (sheetName, c, r) {
+        var sn = sheetName || ownSheet || book.activeSheet;
+        var sheet = book.sheets[sn];
+        if (!sheet) throw err('#REF', 'Sheet nahi mila: ' + sn);
+        var ref = refStr(c, r);
+        var res = cellValue(book, sn, ref, cache, stack);
+        if (res.kind === 'error') return res.v;
+        return res.v;
+      }
+    };
+  }
+
+  function recalc(book) {
+    var cache = new Map();
+    var stack = [];
+    for (var name in book.sheets) {
+      if (!Object.prototype.hasOwnProperty.call(book.sheets, name)) continue;
+      var cells = book.sheets[name].cells;
+      for (var ref in cells) {
+        if (!Object.prototype.hasOwnProperty.call(cells, ref)) continue;
+        cellValue(book, name, ref, cache, stack);
+      }
+    }
+    return cache;
+  }
+
+  var api = {
+    parse: parse, parseCached: parseCached, evalAst: evalAst, recalc: recalc, cellValue: cellValue,
+    colToNum: colToNum, numToCol: numToCol, refStr: refStr, parseRef: parseRef,
+    toNum: toNum, toStr: toStr, fmtGeneral: fmtGeneral, serialToDate: serialToDate, dateSerial: dateSerial,
+    XErr: XErr, isErr: isErr, FUNCS: FUNCS
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Engine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== icons.js ===== */
+/* Sheetzy icons - ek hi inline SVG line-icon set (stroke 1.75, currentColor) */
+(function () {
+  'use strict';
+  var P = {
+    bold: '<path d="M7 5h6a4 4 0 0 1 0 8H7z"/><path d="M7 13h7a4 4 0 0 1 0 8H7z"/>',
+    italic: '<path d="M14 5h-4"/><path d="M10 19H6"/><path d="M13 5 9 19"/>',
+    underline: '<path d="M7 5v6a5 5 0 0 0 10 0V5"/><path d="M6 20h12"/>',
+    fontColor: '<path d="M6 17 11 6l5 11"/><path d="M8 13h6"/><rect x="4" y="19.5" width="16" height="2.5" rx="1" fill="currentColor" stroke="none"/>',
+    fill: '<path d="M5 13.5 12 6.5l7 7-7 7z"/><path d="M19 15.5c1 1.4 1.6 2.2 1.6 2.9a1.6 1.6 0 0 1-3.2 0c0-.7.6-1.5 1.6-2.9z"/>',
+    fontSize: '<path d="M5 17 9.5 7 14 17"/><path d="M6.7 13.4h5.6"/><path d="M16.5 9v8"/><path d="M14.5 11h4"/><path d="M14.5 15h4"/>',
+    align: '<path d="M4 6h16"/><path d="M4 10h10"/><path d="M4 14h16"/><path d="M4 18h7"/>',
+    border: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16"/><path d="M12 4v16"/>',
+    calendar: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>',
+    sum: '<path d="M17 6H8l5 6-5 6h9"/>',
+    sort: '<path d="M8 4v16"/><path d="M5 7l3-3 3 3"/><path d="M16 20V4"/><path d="M13 17l3 3 3-3"/>',
+    filter: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+    find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/>',
+    chart: '<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5" rx=".6"/><rect x="12" y="8" width="3" height="9" rx=".6"/><rect x="17" y="14" width="3" height="3" rx=".6"/>',
+    line: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M6 16l4-5 4 3 4-6"/>',
+    pie: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 2.5A8.5 8.5 0 0 1 21.5 10H14z"/>',
+    save: '<path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/>',
+    send: '<path d="M21 4 3 11l7 2.5L12.5 21z"/><path d="M10 13.5 21 4"/>',
+    open: '<path d="M3.5 8.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V9.5a1.5 1.5 0 0 0-1.5-1.5H12l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/>',
+    excel: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    file: '<path d="M6 3.5h7l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M13 3.5V9h5"/>',
+    print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="7" rx="2"/><path d="M7 16h10v4H7z"/>',
+    clear: '<path d="M6 18h13"/><path d="M9 15 5 11l7-7 6 6-6 6z"/><path d="M12 18l3-3"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 6.5V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1.5"/>',
+    paste: '<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V3.8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V5"/><path d="M9 11h6M9 15h4"/>',
+    cut: '<circle cx="7" cy="18" r="2.4"/><circle cx="17" cy="18" r="2.4"/><path d="M8.6 16.2 17 4M15.4 16.2 7 4"/>',
+    edit: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M14.5 5.5l4 4"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 12.5a1 1 0 0 0 1 .9h8a1 1 0 0 0 1-.9L18 7"/>',
+    colWidth: '<path d="M4 12h16"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/>',
+    rowHeight: '<path d="M12 4v16"/><path d="M8 7l4-4 4 4"/><path d="M8 17l4 4 4-4"/>',
+    freeze: '<path d="M12 3v18"/><path d="M5 8h14"/><path d="M8.5 12.5 12 9l3.5 3.5"/>',
+    sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
+    help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.3-.9.8-.9 1.4v.4"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/>',
+    tour: '<path d="M3 9l9-4 9 4-9 4z"/><path d="M7 11v4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V11"/>',
+    money: '<circle cx="12" cy="12" r="8.5"/><path d="M9 8.5l3 7 3-7"/><path d="M10 13h4"/>',
+    book: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5"/>',
+    list: '<path d="M4.5 7l1.5 1.5L9 5.5"/><path d="M4.5 14l1.5 1.5L9 12.5"/><path d="M12 7h8M12 14h8M12 19h8"/>',
+    broom: '<path d="M14 4l6 6"/><path d="M13 9l5 5-4.5 4.5-5-5z"/><path d="M8 14l-3.5 6 6-3.5"/>',
+    undo: '<path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 0 12"/>',
+    redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12h-9a6 6 0 0 0 0 12"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    check: '<path d="M5 12.5 10 17.5 19 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    sortAsc: '<path d="M12 19V5"/><path d="M7 10l5-5 5 5"/>',
+    sortDesc: '<path d="M12 5v14"/><path d="M7 14l5 5 5-5"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-.9 2-1.8 0-1.6-1.4-1.7-1.4-2.9 0-.8.7-1.3 1.6-1.3h1.3a4 4 0 0 0 4-4c0-3.9-3.6-7-7.5-7z"/><circle cx="8.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1" fill="currentColor" stroke="none"/>',
+    dots: '<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>'
+  };
+
+  window.ICON = function (name, size, cls) {
+    var d = P[name] || P.sheet;
+    var s = size || 18;
+    return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" width="' + s + '" height="' + s +
+      '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  };
+  window.ICON_NAMES = Object.keys(P);
+})();
+
+/* ===== core.js ===== */
+/* Sheetzy core - grid, state, editing, navigation */
+(function () {
+  'use strict';
+  var LS_KEY = 'sheetzy.v1';
+  window.SD_VERSION = '1.18.0';
+  window.SD_LOGO_192 = window.SD_LOGO_192 || '';
+  window.__SD_ERRORS = [];
+  window.addEventListener('error', function (e) { window.__SD_ERRORS.push(String((e && e.message) || e)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__SD_ERRORS.push('promise: ' + String(e && e.reason)); });
+  var DEFAULT_ROWS = 120, DEFAULT_COLS = 20;
+  var COL_W = 96, ROW_H = 34;
+
+  var App = window.App = {
+    book: null, sel: { r: 1, c: 1, r2: 1, c2: 1 },
+    cache: null, editing: false, editorFor: null,
+    undoStack: [], redoStack: [],
+    tds: [], built: { rows: 0, cols: 0, sheet: '' },
+    clip: null, saveTimer: null, hlCells: [], chart: null
+  };
+
+  // ---------- helpers ----------
+  function $(s) { return document.querySelector(s); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  App.$ = $; App.el = el;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  App.sheet = function () { return App.book.sheets[App.book.activeSheet]; };
+  App.cellRef = function (r, c) { return Engine.refStr(c, r); };
+  App.getCell = function (r, c, sheetName) {
+    var sh = sheetName ? App.book.sheets[sheetName] : App.sheet();
+    if (!sh) return null;
+    return sh.cells[Engine.refStr(c, r)] || null;
+  };
+  App.ensureCell = function (r, c) {
+    var ref = Engine.refStr(c, r), sh = App.sheet();
+    if (!sh.cells[ref]) sh.cells[ref] = { raw: '', style: {} };
+    return sh.cells[ref];
+  };
+  App.styleOf = function (r, c) {
+    var cell = App.getCell(r, c);
+    return (cell && cell.style) || {};
+  };
+  App.ensureStyle = function (r, c) {
+    var cell = App.ensureCell(r, c);
+    if (!cell.style) cell.style = {};
+    return cell.style;
+  };
+
+  // ---------- book ----------
+  App.newBook = function () {
+    return {
+      v: 1, name: 'Meri Sheet', order: ['Sheet1'], activeSheet: 'Sheet1',
+      sheets: { Sheet1: { name: 'Sheet1', rows: DEFAULT_ROWS, cols: DEFAULT_COLS, cells: {}, colW: {}, rowH: {}, freezeRow: false, freezeCol: false, filter: null, hiddenRows: {}, hiddenCols: {}, tabColor: null, protect: false } },
+      easy: false, tourDone: false
+    };
+  };
+
+  App.load = function () {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        var b = JSON.parse(raw);
+        if (b && b.sheets && b.order && b.order.length) {
+          // normalise
+          b.order.forEach(function (n) {
+            var sh = b.sheets[n];
+            if (!sh) return;
+            sh.cells = sh.cells || {}; sh.colW = sh.colW || {}; sh.rowH = sh.rowH || {};
+            sh.rows = sh.rows || DEFAULT_ROWS; sh.cols = sh.cols || DEFAULT_COLS;
+            for (var k in sh.cells) { if (sh.cells[k] && sh.cells[k].ast) { delete sh.cells[k].ast; delete sh.cells[k].astSrc; } }
+          });
+          App.book = b;
+          if (!b.sheets[b.activeSheet]) b.activeSheet = b.order[0];
+          return;
+        }
+      } catch (e) { /* corrupt -> fresh */ }
+    }
+    App.book = App.newBook();
+  };
+
+  App.save = function (immediate) {
+    var setState = function (txt) { var s = $('#saveState'); if (s) s.textContent = txt; };
+    setState('Save ho raha…');
+    if (App.saveTimer) clearTimeout(App.saveTimer);
+    var doSave = function () {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(App.book));
+        setState('Sahi hai');
+      } catch (e) {
+        setState('Save nahi hua (storage full)');
+      }
+    };
+    if (immediate) doSave(); else App.saveTimer = setTimeout(doSave, 450);
+  };
+
+  // ---------- undo ----------
+  App.pushUndo = function () {
+    var snap = { book: JSON.stringify(App.book), sel: JSON.stringify(App.sel) };
+    App.undoStack.push(snap);
+    if (App.undoStack.length > 100) App.undoStack.shift();
+    App.redoStack = [];
+    App.syncUndoBtns();
+  };
+  App.syncUndoBtns = function () {
+    var u = $('#undoBtn'), r = $('#redoBtn');
+    if (u) u.style.opacity = App.undoStack.length ? 1 : .45;
+    if (r) r.style.opacity = App.redoStack.length ? 1 : .45;
+  };
+  App.undo = function () {
+    if (!App.undoStack.length) { App.toast('Peeche jaane ke liye kuch nahi hai'); return; }
+    var cur = { book: JSON.stringify(App.book), sel: JSON.stringify(App.sel) };
+    App.redoStack.push(cur);
+    var snap = App.undoStack.pop();
+    App.book = JSON.parse(snap.book);
+    App.sel = JSON.parse(snap.sel);
+    App.rebuild();
+    App.toast('Peeche aa gaya (undo)');
+  };
+  App.redo = function () {
+    if (!App.redoStack.length) { App.toast('Aage jaane ke liye kuch nahi hai'); return; }
+    var cur = { book: JSON.stringify(App.book), sel: JSON.stringify(App.sel) };
+    App.undoStack.push(cur);
+    var snap = App.redoStack.pop();
+    App.book = JSON.parse(snap.book);
+    App.sel = JSON.parse(snap.sel);
+    App.rebuild();
+    App.toast('Aage aa gaya (redo)');
+  };
+
+  // ---------- value + display ----------
+  App.valueOf = function (r, c) {
+    var key = App.book.activeSheet + '!' + Engine.refStr(c, r);
+    var res = App.cache.get(key);
+    return res || { v: null, display: '', error: null, kind: 'blank' };
+  };
+
+  function groupIN(n, dec) {
+    try {
+      return n.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    } catch (e) { return n.toFixed(dec); }
+  }
+  function indianComma(n, dec) {
+    var neg = n < 0; n = Math.abs(n);
+    var parts = n.toFixed(dec).split('.');
+    var x = parts[0];
+    var last3 = x.slice(-3), rest = x.slice(0, -3);
+    if (rest) rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+    var out = (rest ? rest + ',' : '') + last3 + (parts[1] ? '.' + parts[1] : '');
+    return (neg ? '-' : '') + out;
+  }
+  App.indianComma = indianComma;
+
+  App.displayText = function (r, c) {
+    var cell = App.getCell(r, c), res = App.valueOf(r, c), st = (cell && cell.style) || {};
+    if (res.kind === 'error') return res.display || res.v && res.v.code || '#ERROR';
+    if (res.kind === 'blank') return '';
+    if (res.kind === 'bool') return res.v ? 'TRUE' : 'FALSE';
+    var fmt = st.fmt || 'general';
+    if (res.kind === 'number') {
+      var v = res.v;
+      if (fmt === 'currency') return '₹' + groupIN(v, Number.isInteger(v) ? 0 : 2);
+      if (fmt === 'percent') return groupIN(v * 100, 2) + '%';
+      if (fmt === 'decimal') return groupIN(v, 2);
+      if (fmt === 'number') return groupIN(v, Number.isInteger(v) ? 0 : 2);
+      if (fmt === 'indian') return indianComma(v, Number.isInteger(v) ? 0 : 2);
+      if (fmt === 'date') return App.fmtDate(v);
+      if (fmt === 'time') return App.fmtTime(v);
+      if (fmt === 'fraction') return App.fmtFraction(v);
+      if (fmt === 'scientific') return v.toExponential(2).replace('e', 'E').replace('E+', 'E+');
+      if (fmt === 'custom' && st.pattern) return App.fmtCustom(v, st.pattern);
+      if (st.neg === 'bracket' && v < 0) return '(' + Engine.fmtGeneral(-v) + ')';
+      return Engine.fmtGeneral(v);
+    }
+    if (Array.isArray(res.v)) return '#SPILL!';
+    return String(res.v == null ? '' : res.v);
+  };
+  App.fmtTime = function (serial) {
+    var mins = Math.round((serial % 1) * 1440);
+    if (mins < 0) mins += 1440;
+    var hh = Math.floor(mins / 60), mm = mins % 60;
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  };
+
+  App.fmtFraction = function (v) {
+    var sign = v < 0 ? '-' : '';
+    v = Math.abs(v);
+    var whole = Math.floor(v), frac = v - whole;
+    if (frac < 0.01) return sign + whole;
+    var bestP = 0, bestQ = 1, bestErr = 1;
+    for (var q = 2; q <= 16; q++) {
+      var p = Math.round(frac * q);
+      var e = Math.abs(frac - p / q);
+      if (e < bestErr - 1e-12) { bestErr = e; bestP = p; bestQ = q; }
+    }
+    if (bestP === 0) return sign + whole;
+    return sign + (whole ? whole + ' ' : '') + bestP + '/' + bestQ;
+  };
+
+  App.fmtCustom = function (v, pattern) {
+    pattern = String(pattern || '0.00');
+    var pct = pattern.indexOf('%') >= 0;
+    var num = pct ? v * 100 : v;
+    var m = /0(\.(0+))?/.exec(pattern);
+    var dec = (m && m[2]) ? m[2].length : 0;
+    var body = num.toFixed(dec);
+    if (pattern.indexOf(',') >= 0) {
+      var parts = body.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      body = parts.join('.');
+    }
+    var prefix = '';
+    var pre = /^"([^"]*)"/.exec(pattern);
+    if (pre) prefix = pre[1];
+    if (pattern.indexOf('₹') >= 0 && prefix.indexOf('₹') < 0) prefix = '₹' + prefix;
+    return prefix + body + (pct ? '%' : '');
+  };
+
+  App.fmtDate = function (serial) {
+    var d = Engine.serialToDate(serial);
+    if (isNaN(d.getTime())) return String(serial);
+    var dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+    return dd + '/' + mm + '/' + d.getFullYear();
+  };
+
+  // ---------- recalc + paint ----------
+  App.recalc = function () {
+    App.cache = Engine.recalc(App.book);
+  };
+
+  App.paintAll = function () {
+    var sh = App.sheet();
+    if (!sh) return;
+    for (var r = 1; r <= App.built.rows; r++) {
+      var row = App.tds[r];
+      if (!row) continue;
+      for (var c = 1; c <= App.built.cols; c++) paintCell(r, c, row[c]);
+    }
+    paintSelection();
+  };
+
+  App.cfFor = function (r, c, res) {
+    var sh = App.sheet();
+    var rules = sh && sh.cf;
+    if (!rules || !rules.length) return null;
+    for (var i = 0; i < rules.length; i++) {
+      var ru = rules[i], g = ru.range;
+      if (r < g.r1 || r > g.r2 || c < g.c1 || c > g.c2) continue;
+      var v = res.kind === 'number' ? res.v : App.displayText(r, c);
+      var t = ru.val;
+      var num = typeof v === 'number' ? v : Number(String(v).replace(/[₹,%\s]/g, ''));
+      var tnum = Number(String(t).replace(/[₹,%\s]/g, ''));
+      var hit = false;
+      if (ru.op === 'lt') hit = !isNaN(num) && !isNaN(tnum) && num < tnum;
+      else if (ru.op === 'gt') hit = !isNaN(num) && !isNaN(tnum) && num > tnum;
+      else if (ru.op === 'eq') hit = String(v).toLowerCase() === String(t).toLowerCase();
+      else if (ru.op === 'contains') hit = String(v).toLowerCase().indexOf(String(t).toLowerCase()) >= 0;
+      else if (ru.op === 'empty') hit = res.kind === 'blank';
+      if (hit) return ru;
+    }
+    return null;
+  };
+
+  function paintCell(r, c, td) {
+    if (!td) return;
+    if (!td) return;
+    var cell = App.getCell(r, c), res = App.valueOf(r, c), st = (cell && cell.style) || {};
+    var cf = App.cfFor(r, c, res);
+    var txt = App.displayText(r, c);
+    if (td._txt !== txt) { td.textContent = txt; td._txt = txt; }
+    var cls = '';
+    if (res.kind === 'number') cls += ' num';
+    else if (res.kind === 'bool') cls += ' bool';
+    else if (res.kind === 'error') cls += ' err';
+    if (st.wrap) cls += ' wrap';
+    if (st.b) cls += ' b';
+    if (st.i) cls += ' i';
+    if (st.u) cls += ' u';
+    if (sh_freezeRow() && r === 1) cls += ' frozen-row';
+    if (sh_freezeCol() && c === 1) cls += ' frozen-col';
+    if (td._cls !== cls) { td.className = cls.trim(); td._cls = cls; }
+    var bg = (cf && cf.bg) || st.bg || '', fc = (cf && cf.fc) || st.fc || '', fs = st.fs || '', al = st.al || '', bd = st.bd || '';
+    var cellRes = App.cache ? App.cache.get(App.book.activeSheet + '!' + Engine.refStr(c, r)) : null;
+    var negRed = st.neg === 'red' && cellRes && cellRes.kind === 'number' && cellRes.v < 0;
+    if (negRed) fc = '#dc2626';
+    var ff = st.ff || '', ind = st.indent || 0, rot = st.rot || 0;
+    if (td._bg !== bg) { td.style.backgroundColor = bg || ''; td._bg = bg; }
+    if (td._fc !== fc) { td.style.color = fc || ''; td._fc = fc; }
+    if (td._fs !== fs) { td.style.fontSize = fs ? fs + 'px' : ''; td._fs = fs; }
+    if (td._al !== al) { td.style.textAlign = al || ''; td._al = al; }
+    var va = st.va || '';
+    if (td._va !== va) { td.style.verticalAlign = va || ''; td._va = va; }
+    if (td._bd !== bd) {
+      if (bd === 'all') td.style.border = '1px solid ' + (st.bdc || '#0f766e');
+      else if (bd === 'medium') td.style.border = '2px solid ' + (st.bdc || '#0f766e');
+      else if (bd === 'dashed') td.style.border = '1px dashed ' + (st.bdc || '#0f766e');
+      else if (bd === 'dotted') td.style.border = '1px dotted ' + (st.bdc || '#0f766e');
+      else if (bd === 'double') td.style.border = '3px double ' + (st.bdc || '#0f766e');
+      else td.style.border = '';
+      td._bd = bd;
+    }
+    if (td._ff !== ff) { td.style.fontFamily = ff || ''; td._ff = ff; }
+    if (td._ind !== ind) { td.style.paddingLeft = ind ? (6 + ind * 8) + 'px' : ''; td._ind = ind; }
+    if (td._rot !== rot) {
+      if (rot) {
+        td.style.transform = 'rotate(' + rot + 'deg)';
+        td.style.transformOrigin = 'center';
+        td.style.whiteSpace = 'nowrap';
+      } else { td.style.transform = ''; }
+      td._rot = rot;
+    }
+  }
+  function sh_freezeRow() { var s = App.sheet(); return !!(s && s.freezeRow); }
+  function sh_freezeCol() { var s = App.sheet(); return !!(s && s.freezeCol); }
+
+  // ---------- selection ----------
+  App.range = function () {
+    var s = App.sel;
+    return {
+      r1: Math.min(s.r, s.r2), r2: Math.max(s.r, s.r2),
+      c1: Math.min(s.c, s.c2), c2: Math.max(s.c, s.c2)
+    };
+  };
+  App.setSel = function (r, c, r2, c2, keepScroll) {
+    var sh = App.sheet();
+    var hit = App.mergeAt(r, c);
+    if (hit && r2 == null && c2 == null) { r = hit.r; c = hit.c; }
+    App.sel = {
+      r: clamp(r, 1, sh.rows), c: clamp(c, 1, sh.cols),
+      r2: clamp(r2 == null ? r : r2, 1, sh.rows), c2: clamp(c2 == null ? c : c2, 1, sh.cols)
+    };
+    paintSelection();
+    updateNameBox();
+    syncFormula();
+    if (!keepScroll) App.ensureVisible(App.sel.r, App.sel.c);
+  };
+
+  function paintSelection() {
+    var i, prev = App.hlCells;
+    for (i = 0; i < prev.length; i++) {
+      var t = cellTd(prev[i][0], prev[i][1]);
+      if (t) { t.classList.remove('sel', 'inrange', 'active'); }
+    }
+    App.hlCells = [];
+    var rg = App.range(), s = App.sel, sh = App.sheet();
+    var total = (rg.r2 - rg.r1 + 1) * (rg.c2 - rg.c1 + 1);
+    if (total > 4000) { rg = { r1: s.r, r2: s.r, c1: s.c, c2: s.c }; }
+    for (var r = rg.r1; r <= rg.r2; r++) {
+      var row = App.tds[r]; if (!row) continue;
+      for (var c = rg.c1; c <= rg.c2; c++) {
+        var td = row[c]; if (!td) continue;
+        if (r === s.r && c === s.c) {
+          td.classList.add('active');
+          if (!td.querySelector('.fill-handle')) {
+            var h = document.createElement('span');
+            h.className = 'fill-handle';
+            h.title = 'Kheencho - copy ya series banao';
+            td.appendChild(h);
+          }
+        }
+        else if (total === 1) td.classList.add('sel');
+        else td.classList.add('inrange');
+        App.hlCells.push([r, c]);
+      }
+    }
+    // highlight headers of active column/row
+    var heads = document.querySelectorAll('#gridHead th.colhead');
+    for (i = 0; i < heads.length; i++) heads[i].classList.toggle('hl', (i + 1) === s.c);
+    var rn = document.querySelectorAll('#gridBody th.rownum');
+    for (i = 0; i < rn.length; i++) rn[i].classList.toggle('hl', (i + 1) === s.r);
+  }
+
+  function cellTd(r, c) {
+    var row = App.tds[r];
+    return row ? row[c] : null;
+  }
+  App.cellTd = cellTd;
+
+  function updateNameBox() {
+    var s = App.sel, a = Engine.refStr(s.c, s.r);
+    var b = Engine.refStr(s.c2, s.r2);
+    $('#nameBox').textContent = (a === b) ? a : a + ':' + b;
+  }
+
+  function syncFormula() {
+    var inp = $('#formulaInput');
+    if (!inp) return;
+    var cell = App.getCell(App.sel.r, App.sel.c);
+    inp.value = cell ? (cell.raw == null ? '' : String(cell.raw)) : '';
+  }
+  App.syncFormula = syncFormula;
+
+  App.ensureVisible = function (r, c) {
+    var sc = $('#scroller'), td = cellTd(r, c);
+    if (!sc || !td) return;
+    var headH = 26, rowNumW = 42;
+    var tr = td.parentNode;
+    var top = tr.offsetTop, h = tr.offsetHeight;
+    var left = td.offsetLeft, w = td.offsetWidth;
+    if (top - headH < sc.scrollTop) sc.scrollTop = Math.max(0, top - headH - 2);
+    else if (top + h > sc.scrollTop + sc.clientHeight) sc.scrollTop = top + h - sc.clientHeight + 4;
+    if (left - rowNumW < sc.scrollLeft) sc.scrollLeft = Math.max(0, left - rowNumW - 2);
+    else if (left + w > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = left + w - sc.clientWidth + 4;
+  };
+
+  // ---------- grid build ----------
+  App.rebuild = function () {
+    App.recalc();
+    buildGrid();
+    renderSheetTabs();
+    App.save();
+    App.syncUndoBtns();
+    App.applyEasy();
+  };
+  App.repaint = function () {
+    App.recalc();
+    App.paintAll();
+    App.save();
+  };
+
+  function buildGrid() {
+    var sh = App.sheet();
+    var head = $('#gridHead'), body = $('#gridBody');
+    var rows = sh.rows, cols = sh.cols;
+    var hh = '<tr><th class="corner"></th>';
+    sh.hiddenRows = sh.hiddenRows || {}; sh.hiddenCols = sh.hiddenCols || {};
+    for (var c = 1; c <= cols; c++) {
+      if (sh.hiddenCols[c]) continue;
+      var w = sh.colW[c] || COL_W;
+      hh += '<th class="colhead" data-c="' + c + '" style="width:' + w + 'px;min-width:' + w + 'px;max-width:' + w + 'px">' + Engine.numToCol(c) + '</th>';
+    }
+    hh += '</tr>';
+    head.innerHTML = hh;
+    var bh = [];
+    for (var r = 1; r <= rows; r++) {
+      if (sh.hiddenRows[r]) continue;
+      var rh = sh.rowH[r] || ROW_H;
+      var parts = ['<tr data-r="' + r + '" style="height:' + rh + 'px">', '<th class="rownum" data-r="' + r + '">' + r + '</th>'];
+      for (var c2 = 1; c2 <= cols; c2++) {
+        if (sh.hiddenCols[c2]) continue;
+        parts.push('<td data-r="' + r + '" data-c="' + c2 + '"></td>');
+      }
+      parts.push('</tr>');
+      bh.push(parts.join(''));
+    }
+    body.innerHTML = bh.join('');
+    App.tds = [];
+    var trs = body.rows;
+    for (var i = 0; i < trs.length; i++) {
+      var row = [];
+      var cells = trs[i].cells;
+      for (var j = 1; j < cells.length; j++) row[j] = cells[j];
+      App.tds[i + 1] = row;
+    }
+    App.built = { rows: rows, cols: cols, sheet: App.book.activeSheet };
+    App.applyMerges();
+    App.recalc();
+    App.paintAll();
+  }
+  App.buildGrid = buildGrid;
+
+  App.applyMerges = function () {
+    var sh = App.sheet();
+    if (!sh) return;
+    (sh.merges || []).forEach(function (m) {
+      var anchor = cellTd(m.r1, m.c1);
+      if (!anchor) return;
+      anchor.colSpan = m.c2 - m.c1 + 1;
+      anchor.rowSpan = m.r2 - m.r1 + 1;
+      anchor.classList.add('merged-anchor');
+      for (var r = m.r1; r <= m.r2; r++) {
+        for (var c = m.c1; c <= m.c2; c++) {
+          if (r === m.r1 && c === m.c1) continue;
+          var td = cellTd(r, c);
+          if (td) { td.style.display = 'none'; td.dataset.merged = '1'; }
+        }
+      }
+    });
+  };
+
+  App.mergeAt = function (r, c) {
+    var sh = App.sheet();
+    var list = sh.merges || [];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2) return { r: m.r1, c: m.c1, m: m };
+    }
+    return null;
+  };
+
+  // ---------- sheet tabs ----------
+  function renderSheetTabs() {
+    var wrap = $('#sheetTabs');
+    wrap.innerHTML = '';
+    App.book.hiddenSheets = App.book.hiddenSheets || {};
+    App.book.order.forEach(function (name) {
+      if (App.book.hiddenSheets[name]) return;
+      var b = el('button', 'sheet-tab' + (name === App.book.activeSheet ? ' active' : ''), name);
+      var tsh = App.book.sheets[name];
+      if (tsh && tsh.tabColor) {
+        b.style.borderBottom = '3px solid ' + tsh.tabColor;
+        b.style.color = tsh.tabColor;
+      }
+      b.title = 'Sheet: ' + name + (tsh && tsh.protect ? ' (locked)' : '');
+      b.onclick = function () { if (App.editing) App.commitEdit(); App.setSheet(name); };
+      b.ondblclick = function () { Tools.renameSheet(); };
+      wrap.appendChild(b);
+    });
+    var act = wrap.querySelector('.sheet-tab.active');
+    if (act && act.scrollIntoView) act.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+  App.renderSheetTabs = renderSheetTabs;
+
+  App.setSheet = function (name) {
+    if (!App.book.sheets[name]) return;
+    App.book.activeSheet = name;
+    App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+    buildGrid();
+    renderSheetTabs();
+    App.save();
+    App.syncFormula();
+    updateNameBox();
+    $('#scroller').scrollTop = 0; $('#scroller').scrollLeft = 0;
+  };
+
+  // ---------- editing ----------
+  App.beginEdit = function (initial) {
+    if (App.editing) App.commitEdit();
+    var s = App.sel, td = cellTd(s.r, s.c);
+    if (!td) return;
+    var val = App.validationFor(s.r, s.c);
+    if (val && initial == null) { App.pickValidation(val); return; }
+    var ed = $('#cellEditor');
+    var cell = App.getCell(s.r, s.c);
+    var raw = cell ? (cell.raw == null ? '' : String(cell.raw)) : '';
+    App.editing = true;
+    App.editorFor = { r: s.r, c: s.c };
+    ed.hidden = false;
+    ed.value = initial != null ? initial : raw;
+    ed.style.left = td.offsetLeft + 'px';
+    ed.style.top = td.offsetTop + 'px';
+    ed.style.width = Math.max(td.offsetWidth, 90) + 'px';
+    ed.style.height = td.offsetHeight + 'px';
+    ed.style.fontSize = (App.styleOf(s.r, s.c).fs || 13.5) + 'px';
+    ed.focus();
+    if (initial != null) ed.setSelectionRange(ed.value.length, ed.value.length);
+    else { ed.select(); }
+    // keep the formula bar in sync while typing
+    ed.oninput = function () { $('#formulaInput').value = ed.value; };
+  };
+
+  // #10: edit ke dauran cell par click -> uska reference formula mein daalo
+  function insertRefWhileEditing(pos) {
+    var ed = $('#cellEditor');
+    if (!ed || ed.hidden) return;
+    var ref = Engine.refStr(pos.c, pos.r);
+    var start = ed.selectionStart == null ? ed.value.length : ed.selectionStart;
+    var end = ed.selectionEnd == null ? start : ed.selectionEnd;
+    ed.value = ed.value.slice(0, start) + ref + ed.value.slice(end);
+    var caret = start + ref.length;
+    ed.focus();
+    ed.setSelectionRange(caret, caret);
+    $('#formulaInput').value = ed.value;
+    App.lastRefClick = { r: pos.r, c: pos.c };
+    App.toast('Reference daala: ' + ref, 900);
+  }
+  App.insertRefWhileEditing = insertRefWhileEditing;
+
+
+  // #6: F4 se $ ka chakkar (A1 -> $A$1 -> A$1 -> $A1 -> A1)
+  function toggleAnchors(ed) {
+    var val = ed.value || '';
+    var caret = ed.selectionStart == null ? val.length : ed.selectionStart;
+    var re = /(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})/g, m, best = null;
+    while ((m = re.exec(val))) {
+      var start = m.index, end = start + m[0].length;
+      if (caret >= start && caret <= end) { best = m; break; }
+      if (end <= caret) best = m;
+    }
+    if (!best) { App.toast('Pehle koi cell reference likho (jaise A1)'); return; }
+    var cAbs = best[1] === '$', rAbs = best[3] === '$';
+    var nc, nr;
+    if (!cAbs && !rAbs) { nc = true; nr = true; }
+    else if (cAbs && rAbs) { nc = true; nr = false; }
+    else if (cAbs && !rAbs) { nc = false; nr = false; }
+    else { nc = false; nr = true; }
+    var fresh = (nc ? '$' : '') + best[2].toUpperCase() + (nr ? '$' : '') + best[4];
+    var start2 = best.index, end2 = start2 + best[0].length;
+    ed.value = val.slice(0, start2) + fresh + val.slice(end2);
+    var c2 = start2 + fresh.length;
+    ed.focus();
+    ed.setSelectionRange(c2, c2);
+    var fi = document.querySelector('#formulaInput');
+    if (fi) fi.value = ed.value;
+    App.toast('Reference: ' + fresh, 1200);
+  }
+  App.toggleAnchors = toggleAnchors;
+
+  // #9: fill handle se copy ya series (1,2 -> 3,4)
+  App.fillSeries = function (src, target) {
+    var rows = target.r2 - target.r1, cols = target.c2 - target.c1;
+    App.pushUndo();
+    var changed = 0;
+    for (var c = src.c1; c <= src.c2; c++) {
+      var srcVals = [];
+      for (var r = src.r1; r <= src.r2; r++) {
+        var cell = App.getCell(r, c);
+        srcVals.push(cell ? (cell.raw == null ? '' : String(cell.raw)) : '');
+      }
+      var isSeries = srcVals.length >= 2 && srcVals.every(function (v) { return v !== '' && !isNaN(Number(v)); });
+      var step = 0;
+      if (isSeries) step = Number(srcVals[srcVals.length - 1]) - Number(srcVals[srcVals.length - 2]);
+      for (var r2 = src.r2 + 1; r2 <= target.r2; r2++) {
+        var idx = r2 - src.r1;               // series position
+        var srcIdx = idx % srcVals.length;   // copy position
+        var base = srcVals[srcIdx];
+        var out = base;
+        if (isSeries) {
+          out = String(Number(srcVals[srcVals.length - 1]) + step * (idx - srcVals.length + 1));
+        } else if (base && base.charAt(0) === '=') {
+          out = '=' + base.slice(1).replace(/(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})/g, function (m, cabs, col, rabs, row) {
+            var nc = Engine.colToNum(col) + (cabs ? 0 : (c - src.c1));
+            var nr = parseInt(row, 10) + (rabs ? 0 : (r2 - (src.r1 + srcIdx)));
+            if (nc < 1 || nr < 1) return '#REF!';
+            return cabs + Engine.numToCol(nc) + rabs + nr;
+          });
+        }
+        App.setRaw(r2, c, out);
+        changed++;
+      }
+    }
+    App.repaint();
+    App.toast(changed + ' cell bhar diye (fill handle)');
+  };
+
+  App.commitEdit = function (move) {
+    if (!App.editing) return;
+    var ed = $('#cellEditor'), target = App.editorFor;
+    var val = ed.value;
+    App.editing = false;
+    App.editorFor = null;
+    ed.hidden = true;
+    ed.oninput = null;
+    if (target) {
+      var prev = App.getCell(target.r, target.c);
+      var prevRaw = prev ? (prev.raw == null ? '' : String(prev.raw)) : '';
+      if (prevRaw !== val) App.pushUndo();
+      App.setRaw(target.r, target.c, val);
+      App.recalc();
+      App.paintAll();
+      App.save();
+      if (move === 'down') App.setSel(target.r + 1, target.c);
+      else if (move === 'right') App.setSel(target.r, target.c + 1);
+      else if (move === 'up') App.setSel(target.r - 1, target.c);
+      else if (move === 'left') App.setSel(target.r, target.c - 1);
+      else App.setSel(target.r, target.c, null, null, true);
+    }
+    App.syncFormula();
+  };
+  App.cancelEdit = function () {
+    if (!App.editing) return;
+    App.editing = false; App.editorFor = null;
+    var ed = $('#cellEditor'); ed.hidden = true; ed.oninput = null;
+    App.syncFormula();
+  };
+
+  App.setRaw = function (r, c, raw) {
+    var sh = App.sheet();
+    if (sh && sh.protect) { App.toast('Sheet locked hai - pehle "Lock kholo" dabao', 2400); return; }
+    if (r > sh.rows || c > sh.cols) return;
+    var ref = Engine.refStr(c, r);
+    var cell = sh.cells[ref];
+    if (raw === '' || raw == null) {
+      if (cell) { cell.raw = ''; delete cell.ast; delete cell.astSrc; if (!cell.style || !Object.keys(cell.style).length) delete sh.cells[ref]; }
+      return;
+    }
+    if (!cell) { cell = sh.cells[ref] = { raw: '', style: {} }; }
+    cell.raw = String(raw);
+    delete cell.ast; delete cell.astSrc;
+  };
+
+  // ---------- input wiring ----------
+  function wireGrid() {
+    var body = $('#gridBody'), head = $('#gridHead');
+    var dragging = false;
+
+    function cellFromEvent(e) {
+      var t = e.target;
+      while (t && t !== document && !(t.dataset && t.dataset.r && t.dataset.c)) t = t.parentNode;
+      if (!t || !t.dataset || !t.dataset.r || !t.dataset.c) return null;
+      return { r: +t.dataset.r, c: +t.dataset.c };
+    }
+
+    // ---- #9 fill handle drag ----
+    body.addEventListener('pointerdown', function (e) {
+      var handle = e.target && e.target.classList && e.target.classList.contains('fill-handle');
+      if (handle) {
+        e.preventDefault();
+        e.stopPropagation();
+        var rg0 = App.range();
+        App.fillDrag = { src: rg0, to: { r: rg0.r2, c: rg0.c2 }, active: true };
+        return;
+      }
+    }, true);
+
+    document.addEventListener('pointermove', function (e) {
+      if (!App.fillDrag || !App.fillDrag.active) return;
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      while (el && el !== document && !(el.dataset && el.dataset.r && el.dataset.c)) el = el.parentNode;
+      if (!el || !el.dataset || !el.dataset.r) return;
+      var r = +el.dataset.r, c = +el.dataset.c;
+      var src = App.fillDrag.src;
+      App.fillDrag.to = { r: r, c: c };
+      App.setSel(src.r1, src.c1, Math.max(src.r2, r), Math.max(src.c2, c), true);
+    });
+
+    document.addEventListener('pointerup', function () {
+      if (!App.fillDrag || !App.fillDrag.active) return;
+      App.fillDrag.active = false;
+      var src = App.fillDrag.src, to = App.fillDrag.to;
+      App.fillDrag = null;
+      if (to.r <= src.r2 && to.c <= src.c2) return;
+      App.fillSeries(src, { r1: src.r1, c1: src.c1, r2: Math.max(src.r2, to.r), c2: Math.max(src.c2, to.c) });
+    });
+
+    body.addEventListener('pointerdown', function (e) {
+      var pos = cellFromEvent(e);
+      if (!pos) return;
+      if (App.editing) { insertRefWhileEditing(pos); return; }
+      var s = App.sel;
+      var wasActive = (s.r === pos.r && s.c === pos.c && s.r2 === s.r && s.c2 === s.c);
+      var now = Date.now();
+      var isTouch = e.pointerType === 'touch';
+      var secondTap = wasActive && (now - (App._lastTap || 0) < 420);
+      App._lastTap = now;
+      App.setSel(pos.r, pos.c);
+      if (isTouch) {
+        if (secondTap) { App.beginEdit(); }
+        return;
+      }
+      dragging = true;
+      try { e.preventDefault(); } catch (err) { }
+      window.getSelection && window.getSelection().removeAllRanges();
+    });
+
+    body.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var pos = cellFromEvent(e);
+      if (!pos) return;
+      if (pos.r === App.sel.r2 && pos.c === App.sel.c2) return;
+      App.setSel(App.sel.r, App.sel.c, pos.r, pos.c, true);
+    });
+    window.addEventListener('pointerup', function () { dragging = false; });
+    body.addEventListener('dblclick', function (e) {
+      var pos = cellFromEvent(e);
+      if (pos) App.beginEdit();
+    });
+    body.addEventListener('contextmenu', function (e) {
+      var pos = cellFromEvent(e);
+      if (pos) { e.preventDefault(); App.setSel(pos.r, pos.c); Tools.cellMenu(); }
+    });
+
+    // #11: column width drag (header ke right edge se)
+    head.addEventListener('pointerdown', function (e) {
+      var th = e.target.closest('th.colhead');
+      if (!th) return;
+      var rect = th.getBoundingClientRect();
+      if (e.clientX < rect.right - 10) return;
+      e.preventDefault();
+      var c = +th.dataset.c, startX = e.clientX, startW = App.sheet().colW[c] || 96;
+      function move(ev) {
+        var w = Math.max(40, Math.min(400, startW + (ev.clientX - startX)));
+        App.sheet().colW[c] = w;
+        th.style.width = w + 'px'; th.style.minWidth = w + 'px'; th.style.maxWidth = w + 'px';
+        App.tds.forEach(function (row) { if (row && row[c]) { row[c].style.width = w + 'px'; } });
+      }
+      function up() {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        App.buildGrid(); App.save();
+        App.toast('Column ' + Engine.numToCol(c) + ' ki chaudai ' + Math.round(App.sheet().colW[c]) + 'px');
+      }
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+
+    // #11: row height drag (row number ke bottom edge se)
+    document.addEventListener('pointerdown', function (e) {
+      var th = e.target && e.target.closest ? e.target.closest('th.rownum') : null;
+      if (!th) return;
+      var rect = th.getBoundingClientRect();
+      if (e.clientY < rect.bottom - 8) return;
+      e.preventDefault();
+      var r = +th.dataset.r, startY = e.clientY, startH = App.sheet().rowH[r] || 34;
+      function move(ev) {
+        var h = Math.max(20, Math.min(200, startH + (ev.clientY - startY)));
+        App.sheet().rowH[r] = h;
+        var tr = th.parentNode;
+        tr.style.height = h + 'px';
+      }
+      function up() {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        App.buildGrid(); App.save();
+        App.toast('Row ' + r + ' ki unchai ' + Math.round(App.sheet().rowH[r]) + 'px');
+      }
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+
+    head.addEventListener('click', function (e) {
+      var th = e.target.closest('th.colhead');
+      if (!th) return;
+      var c = +th.dataset.c;
+      App.setSel(1, c, App.sheet().rows, c);
+      Tools.colMenu(c);
+    });
+
+    // row header click
+    document.querySelector('#gridBody').addEventListener('click', function (e) {
+      var th = e.target.closest('th.rownum');
+      if (!th) return;
+      var r = +th.dataset.r;
+      App.setSel(r, 1, r, App.sheet().cols);
+      Tools.rowMenu(r);
+    });
+
+    // keyboard
+    document.addEventListener('keydown', function (e) {
+      if ($('#modalWrap') && !$('#modalWrap').classList.contains('hidden')) return;
+      if (App.editing) {
+        var ed = $('#cellEditor');
+        var multi = ed.value.indexOf('\n') >= 0;
+        if (e.key === 'Enter' && e.altKey) {
+          e.preventDefault();
+          var p0 = ed.selectionStart, p1 = ed.selectionEnd;
+          ed.value = ed.value.slice(0, p0) + '\n' + ed.value.slice(p1);
+          ed.selectionStart = ed.selectionEnd = p0 + 1;
+          $('#formulaInput').value = ed.value;
+          return;
+        }
+        if (e.key === 'F4') { e.preventDefault(); toggleAnchors(ed); return; }
+        if (e.key === 'Enter') { e.preventDefault(); App.commitEdit(e.shiftKey ? 'up' : 'down'); }
+        else if (e.key === 'Tab') { e.preventDefault(); App.commitEdit(e.shiftKey ? 'left' : 'right'); }
+        else if (e.key === 'Escape') { e.preventDefault(); App.cancelEdit(); }
+        else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.shiftKey && !multi) {
+          e.preventDefault(); App.commitEdit(e.key === 'ArrowDown' ? 'down' : 'up');
+        }
+        else if (e.key === 'ArrowRight' && !multi && ed.selectionStart === ed.value.length) { e.preventDefault(); App.commitEdit('right'); }
+        else if (e.key === 'ArrowLeft' && !multi && ed.selectionStart === 0) { e.preventDefault(); App.commitEdit('left'); }
+        return;
+      }
+      var active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+        if (active.id === 'formulaInput') {
+          if (e.key === 'Enter') { e.preventDefault(); App.applyFormulaBar(); active.blur(); }
+          if (e.key === 'Escape') { e.preventDefault(); syncFormula(); active.blur(); }
+        }
+        return;
+      }
+      if (App.chart && !$('#chartPanel').classList.contains('hidden')) {
+        if (e.key === 'Escape') { $('#chartPanel').classList.add('hidden'); App.chart = null; }
+      }
+      var s = App.sel, meta = e.ctrlKey || e.metaKey;
+      var key = e.key, k = key.length === 1 ? key.toLowerCase() : key;
+      if (meta) {
+        if (k === 'z') { e.preventDefault(); if (e.shiftKey) App.redo(); else App.undo(); return; }
+        if (k === 'y') { e.preventDefault(); App.redo(); return; }
+        if (k === 'c') { e.preventDefault(); Tools.copySelection(); return; }
+        if (k === 'x') { e.preventDefault(); Tools.cutSelection(); return; }
+        if (k === 'v') { return; }
+        if (k === 'd') { e.preventDefault(); Tools.fillDown(); return; }
+        if (k === 'r') { e.preventDefault(); Tools.fillRight(); return; }
+        if (k === 'b') { e.preventDefault(); Tools.toggleStyle('b'); return; }
+        if (k === 'i') { e.preventDefault(); Tools.toggleStyle('i'); return; }
+        if (k === 'u') { e.preventDefault(); Tools.toggleStyle('u'); return; }
+        if (k === 'f' || k === 'h') { e.preventDefault(); Tools.findReplace(); return; }
+        if (k === 's') { e.preventDefault(); Tools.saveSZY(); return; }
+        if (k === 'o') { e.preventDefault(); Tools.pickFile(); return; }
+        if (k === 'a') { e.preventDefault(); App.setSel(1, 1, App.sheet().rows, App.sheet().cols); return; }
+        if (k === ';') { e.preventDefault(); Tools.insertToday(); return; }
+        if (k === 'Home') { e.preventDefault(); App.setSel(1, 1); return; }
+        if (k === 'End') { e.preventDefault(); var uu = Tools.usedRange(); App.setSel(uu.r2, uu.c2); return; }
+        if (k === 'PageDown' || k === 'PageUp') {
+          e.preventDefault();
+          var order = App.book.order, i = order.indexOf(App.book.activeSheet);
+          var ni = k === 'PageDown' ? (i + 1) % order.length : (i - 1 + order.length) % order.length;
+          App.setSheet(order[ni]);
+          return;
+        }
+        if (k === ' ') { e.preventDefault(); App.setSel(1, s.c, App.sheet().rows, s.c); return; }
+        if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+          e.preventDefault();
+          var tg = jumpTarget(k, e.shiftKey ? s.r2 : s.r, e.shiftKey ? s.c2 : s.c);
+          if (e.shiftKey) App.setSel(s.r, s.c, tg.r, tg.c);
+          else App.setSel(tg.r, tg.c);
+          return;
+        }
+      }
+      if (e.shiftKey && key === ' ') { e.preventDefault(); App.setSel(s.r, 1, s.r, App.sheet().cols); return; }
+      if (e.altKey && key === 'Enter') { e.preventDefault(); App.beginEdit(); return; }
+      switch (key) {
+        case 'ArrowUp': e.preventDefault(); App.moveSel(e.shiftKey ? 0 : -1, 0, e.shiftKey); break;
+        case 'ArrowDown': e.preventDefault(); App.moveSel(e.shiftKey ? 0 : 1, 0, e.shiftKey); break;
+        case 'ArrowLeft': e.preventDefault(); App.moveSel(0, e.shiftKey ? 0 : -1, e.shiftKey); break;
+        case 'ArrowRight': e.preventDefault(); App.moveSel(0, e.shiftKey ? 0 : 1, e.shiftKey); break;
+        case 'Tab': e.preventDefault(); App.setSel(s.r, s.c + (e.shiftKey ? -1 : 1)); break;
+        case 'Enter': e.preventDefault(); if (e.shiftKey) App.setSel(s.r - 1, s.c); else { App.setSel(s.r, s.c); App.beginEdit(); } break;
+        case 'F2': e.preventDefault(); App.beginEdit(); break;
+        case 'Delete': case 'Backspace': e.preventDefault(); Tools.clearSelection(); break;
+        case 'Home': e.preventDefault(); App.setSel(s.r, 1); break;
+        case 'End': e.preventDefault(); App.setSel(s.r, App.sheet().cols); break;
+        case 'PageDown': e.preventDefault(); App.setSel(s.r + 15, s.c); break;
+        case 'PageUp': e.preventDefault(); App.setSel(s.r - 15, s.c); break;
+        default:
+          if (!meta && !e.altKey && key.length === 1) { e.preventDefault(); App.beginEdit(key); }
+      }
+    });
+
+    function jumpTarget(dir, fromR, fromC) {
+      var sh = App.sheet();
+      var dr = dir === 'ArrowUp' ? -1 : dir === 'ArrowDown' ? 1 : 0;
+      var dc = dir === 'ArrowLeft' ? -1 : dir === 'ArrowRight' ? 1 : 0;
+      var r = fromR, c = fromC, last = null;
+      for (var i = 0; i < 4000; i++) {
+        r += dr; c += dc;
+        if (r < 1 || c < 1 || r > sh.rows || c > sh.cols) break;
+        var cell = App.getCell(r, c);
+        if (cell && cell.raw !== '' && cell.raw != null) last = { r: r, c: c };
+        else if (last) break;
+      }
+      return last || { r: fromR, c: fromC };
+    }
+    App.jumpTarget = jumpTarget;
+
+    // paste
+    document.addEventListener('paste', function (e) {
+      if (App.editing) return;
+      var active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+      var txt = (e.clipboardData || window.clipboardData).getData('text');
+      if (!txt) return;
+      e.preventDefault();
+      Tools.pasteText(txt);
+    });
+
+    $('#formulaInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); App.applyFormulaBar(); this.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); syncFormula(); this.blur(); }
+    });
+    $('#formulaOk').addEventListener('click', function () { App.applyFormulaBar(); });
+    $('#nameBox').addEventListener('click', function () { Tools.gotoDialog(); });
+
+    $('#cellEditor').addEventListener('blur', function () {
+      if (App.editing) App.commitEdit();
+    });
+  }
+
+  App.applyFormulaBar = function () {
+    var v = $('#formulaInput').value;
+    var cell = App.getCell(App.sel.r, App.sel.c);
+    var cur = cell ? (cell.raw == null ? '' : String(cell.raw)) : '';
+    if (v === cur) return;
+    App.pushUndo();
+    App.setRaw(App.sel.r, App.sel.c, v);
+    App.recalc();
+    App.paintAll();
+    App.save();
+    var res = App.valueOf(App.sel.r, App.sel.c);
+    if (res.kind === 'error' && res.error) App.toast(res.error, 3200);
+  };
+
+  App.moveSel = function (dr, dc, extend) {
+    var s = App.sel;
+    if (extend) App.setSel(s.r, s.c, s.r2 + dr, s.c2 + dc);
+    else App.setSel(s.r + dr, s.c + dc);
+  };
+
+  // ---------- toast / modal ----------
+  var toastTimer = null;
+  App.toast = function (msg, ms) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, ms || 1900);
+  };
+
+  App.modal = function (opts) {
+    $('#modalTitle').textContent = opts.title || '';
+    var body = $('#modalBody');
+    body.innerHTML = '';
+    if (typeof opts.body === 'string') body.innerHTML = opts.body;
+    else if (opts.body) body.appendChild(opts.body);
+    var foot = $('#modalFoot');
+    foot.innerHTML = '';
+    (opts.buttons || []).forEach(function (b) {
+      var btn = el('button', 'btn ' + (b.kind || ''), b.label);
+      btn.onclick = function () { if (b.onClick) { if (b.onClick() === false) return; } if (b.keepOpen) return; App.closeModal(); };
+      foot.appendChild(btn);
+    });
+    $('#modalWrap').classList.remove('hidden');
+    if (opts.onOpen) opts.onOpen(body);
+    var first = body.querySelector('input,select,textarea');
+    if (first && opts.focus !== false) setTimeout(function () { first.focus(); }, 60);
+  };
+  App.closeModal = function () { $('#modalWrap').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = ''; };
+
+  App.validationFor = function (r, c) {
+    var sh = App.sheet();
+    var map = sh && sh.validations;
+    if (!map) return null;
+    var v = map[Engine.refStr(c, r)];
+    return v && v.values && v.values.length ? v : null;
+  };
+
+  App.pickValidation = function (val) {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Is cell ke liye chuni hui value (dropdown):'));
+    var row = App.el('div', 'chip-row');
+    val.values.forEach(function (v) {
+      var b = App.el('button', 'chip', v);
+      b.onclick = function () {
+        App.pushUndo();
+        App.setRaw(App.sel.r, App.sel.c, v);
+        App.repaint();
+        App.closeModal();
+        App.toast('"' + v + '" daal diya');
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Value chuno', body: wrap, buttons: [{ label: 'Kuch nahi', kind: 'ghost' }] });
+  };
+
+  App.applyDark = function () {
+    document.body.classList.toggle('dark', !!App.book.dark);
+    var b = App.$('#darkBtn');
+    if (b) b.classList.toggle('primary', !!App.book.dark);
+  };
+
+  App.applyEasy = function () {
+    document.body.classList.toggle('easy', !!App.book.easy);
+    var b = $('#easyBtn');
+    if (b) b.classList.toggle('primary', !!App.book.easy);
+  };
+
+  // ---------- boot ----------
+  window.SheetzyBoot = function () {
+    App.load();
+    App.applyEasy();
+    App.applyDark();
+    buildGrid();
+    renderSheetTabs();
+    Tools.buildToolbar();
+    Tools.buildDrawer();
+    wireGrid();
+    updateNameBox();
+    syncFormula();
+    App.syncUndoBtns();
+    if (!App.book.tourDone && !hasAnyData()) setTimeout(function () { App.welcome(); }, 250);
+    window.addEventListener('resize', function () { if (App.editing) App.commitEdit(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) App.save(true); });
+    window.addEventListener('beforeunload', function () { App.save(true); });
+    $('#undoBtn').onclick = App.undo;
+    $('#redoBtn').onclick = App.redo;
+    $('#easyBtn').onclick = function () {
+      App.book.easy = !App.book.easy;
+      App.applyEasy();
+      App.save();
+      App.toast(App.book.easy ? 'Aasan mode chalu - sab bada aur saaf' : 'Aasan mode band');
+    };
+    $('#tourBtn').onclick = function () { Tour.start(); };
+    $('#menuBtn').onclick = function () { Tools.openDrawer(); };
+    $('#drawerClose').onclick = Tools.closeDrawer;
+    $('#drawerBackdrop').onclick = Tools.closeDrawer;
+    $('#modalClose').onclick = App.closeModal;
+    $('#modalBackdrop').onclick = App.closeModal;
+    $('#addSheetBtn').onclick = function () { Tools.addSheet(); };
+    $('#sheetMenuBtn').onclick = function () { Tools.sheetMenu(); };
+  };
+
+  function hasAnyData() {
+    for (var n in App.book.sheets) {
+      var cells = App.book.sheets[n].cells;
+      for (var k in cells) if (cells[k] && cells[k].raw) return true;
+    }
+    return false;
+  }
+  App.hasAnyData = hasAnyData;
+
+  App.welcome = function () {
+    var body = el('div');
+    body.innerHTML =
+      '<div style="text-align:center;margin:2px 0 10px"><img src="' + window.SD_LOGO_192 + '" alt="Sheetzy" style="width:76px;height:76px;border-radius:18px"></div>' +
+      '<p class="hint" style="margin-top:0">Namaste! <b>Sheetzy</b> Excel jaisa hai par bilkul aasan. ' +
+      'Shuru karo - khaali sheet se ya ready sample se.</p>' +
+      '<div class="welcome-grid">' +
+      '<button class="wcard" data-s="blank"><span class="we">' + ICON('sheet', 26) + '</span><b>Khaali sheet</b><small>Apna hisaab khud banao</small></button>' +
+      '<button class="wcard" data-s="kharche"><span class="we">' + ICON('money', 26) + '</span><b>Kharche ka hisaab</b><small>Mahine ka kharcha - ready formula ke saath</small></button>' +
+      '<button class="wcard" data-s="marks"><span class="we">' + ICON('book', 26) + '</span><b>Marks sheet</b><small>Exam ke marks, total aur percentage</small></button>' +
+      '<button class="wcard" data-s="kaam"><span class="we">' + ICON('list', 26) + '</span><b>Kaam ki list</b><small>Roz ke kaam - tick karte jao</small></button>' +
+      '</div>' +
+      '<p class="hint" style="margin:12px 0 0">Sab kuch aapke phone mein hi save hota hai. Login ki zaroorat nahi.</p>';
+    App.modal({
+      title: 'Sheetzy mein aapka swagat',
+      body: body,
+      buttons: [{ label: 'Baad mein', kind: 'ghost' }],
+      onOpen: function (b) {
+        b.querySelectorAll('.wcard').forEach(function (card) {
+          card.onclick = function () {
+            var k = card.dataset.s;
+            App.closeModal();
+            App.book.tourDone = true;
+            if (k === 'blank') { App.toast('Khaali sheet ready - cell par tap karke likho'); App.save(); }
+            else { Tools.loadSample(k); }
+          };
+        });
+      }
+    });
+  };
+})();
+
+/* ===== tools.js ===== */
+/* Sheetzy tools - toolbar, formatting, data ops, menus */
+(function () {
+  'use strict';
+  var T = window.Tools = {};
+  var App = window.App;
+
+  var COLORS = ['#000000', '#374151', '#6b7280', '#b91c1c', '#dc2626', '#ea580c', '#d97706', '#ca8a04',
+    '#15803d', '#16a34a', '#0f766e', '#0891b2', '#1d4ed8', '#4f46e5', '#7c3aed', '#db2777',
+    '#ffffff', '#f3f4f6', '#fee2e2', '#ffedd5', '#fef9c3', '#dcfce7', '#ccfbf1', '#dbeafe'];
+
+  // ---------------- toolbar ----------------
+  var TOOLS = [
+    { id: 'b', ico: 'B', lbl: 'Mota', tip: 'Mota akshar (Bold) - Ctrl+B', style: 'b', bold: true },
+    { id: 'i', ico: 'I', lbl: 'Tircha', tip: 'Tircha akshar (Italic) - Ctrl+I', style: 'i', italic: true },
+    { id: 'u', ico: 'U', lbl: 'Rekha', tip: 'Neeche rekha (Underline) - Ctrl+U', style: 'u', under: true },
+    { sep: 1 },
+    { id: 'fc', ico: ICON('fontColor'), lbl: 'Rang', tip: 'Akshar ka rang badlo', fn: function () { T.colorDialog('fc'); } },
+    { id: 'bg', ico: ICON('fill'), lbl: 'Bharni', tip: 'Cell ka background rang bharo', fn: function () { T.colorDialog('bg'); } },
+    { id: 'fs', ico: ICON('fontSize'), lbl: 'Akshar', tip: 'Akshar ka size bada-chhota karo', fn: function () { T.sizeDialog(); } },
+    { id: 'al', ico: ICON('align'), lbl: 'Align', tip: 'Text ko baayein / beech / daayein rakho', fn: function () { T.alignDialog(); } },
+    { id: 'bd', ico: ICON('border'), lbl: 'Border', tip: 'Cell par border lagao / hatao', fn: function () { T.toggleStyle('bd'); } },
+    { sep: 1 },
+    { id: 'rup', ico: '₹', lbl: 'Rupaya', tip: 'Number ko rupaye (₹) mein dikhao', fn: function () { T.setFmt('currency'); } },
+    { id: 'pct', ico: '%', lbl: 'Pratishat', tip: 'Number ko pratishat (%) mein dikhao', fn: function () { T.setFmt('percent'); } },
+    { id: 'dec', ico: '.0', lbl: 'Dasamlav', tip: '2 dasamlav jagah (jaise 12.50)', fn: function () { T.setFmt('decimal'); } },
+    { id: 'date', ico: ICON('calendar'), lbl: 'Tareekh', tip: 'Number ko tareekh (dd/mm/yyyy) mein dikhao', fn: function () { T.setFmt('date'); } },
+    { sep: 1 },
+    { id: 'sum', ico: ICON('sum'), lbl: 'Jod', tip: 'Chuni hui value ka jod (SUM) neeche likh do', fn: function () { T.quickSum(); } },
+    { id: 'sort', ico: ICON('sort'), lbl: 'Sort', tip: 'Chadhta ya utarta kram mein lagao', fn: function () { T.sortDialog(); } },
+    { id: 'filter', ico: ICON('filter'), lbl: 'Filter', tip: 'Sirf chuni hui value wali rows dikhao', fn: function () { T.filterDialog(); } },
+    { id: 'merge', ico: ICON('border'), lbl: 'Merge', tip: 'Chune hue cell jodo / todo (merge cells)', fn: function () { T.mergeToggle(); } },
+    { id: 'cf', ico: ICON('palette'), lbl: 'Rang rule', tip: 'Conditional formatting - jaise 33 se kam marks lal', fn: function () { T.cfDialog(); } },
+    { id: 'dv', ico: ICON('list'), lbl: 'Dropdown', tip: 'Cell ke liye chuni hui values (data validation)', fn: function () { T.validationDialog(); } },
+    { id: 'addon', ico: ICON('palette'), lbl: 'Add-on', tip: '12 ready tool - GST, EMI, unit, age, text, random, duplicate, chart', fn: function () { T.addonPanel(); } },
+    { id: 'rowcol', ico: ICON('border'), lbl: 'Row/Col', tip: 'Row-column chhupao, auto-fit, fix karo', fn: function () { T.rowColDialog(); } },
+    { id: 'pivot', ico: ICON('sheet'), lbl: 'Pivot', tip: 'Data ka summary table banao (group by + sum/count/average)', fn: function () { T.pivotDialog(); } },
+    { id: 'find', ico: ICON('find'), lbl: 'Dhoondo', tip: 'Kuch bhi dhoondo aur badlo (Find & Replace)', fn: function () { T.findReplace(); } },
+    { sep: 1 },
+    { id: 'chart', ico: ICON('chart'), lbl: 'Chart', tip: 'Chuni hui value ka bar / line / pie chart banao', fn: function () { T.chartDialog(); } },
+    { id: 'save', ico: ICON('save'), lbl: 'Save', tip: 'Apni file (.szy) download karo - saari sheet, formula, rang, chart andar', fn: function () { T.saveSZY(); } },
+    { id: 'share', ico: ICON('send'), lbl: 'Bhejo', tip: 'Apni sheet WhatsApp ya kisi bhi app se bhejo (.szy) - Kholo se wapas khulegi', fn: function () { T.shareSZY(); } },
+    { id: 'open', ico: ICON('open'), lbl: 'Kholo', tip: 'Kholo - .szy, Excel, CSV ya recent file', fn: function () { T.openMenu(); } },
+    { id: 'xlsx', ico: ICON('excel'), lbl: 'Excel', tip: 'Excel (.xlsx) banao - dusre app ya WhatsApp mein bhejne ke liye', fn: function () { T.exportXLSX(); } },
+    { id: 'csv', ico: ICON('file'), lbl: 'CSV', tip: 'CSV file mein save karo (Google Sheets mein bhi khulti hai)', fn: function () { T.exportCSV(); } },
+    { id: 'print', ico: ICON('print'), lbl: 'Print', tip: 'Print ya PDF banao', fn: function () { T.printSheet(); } },
+    { sep: 1 },
+    { id: 'clear', ico: ICON('clear'), lbl: 'Saaf', tip: 'Chune hue cell khaali karo (Delete)', fn: function () { T.clearSelection(); } }
+  ];
+
+  T.buildToolbar = function () {
+    var bar = App.$('#toolbar');
+    bar.innerHTML = '';
+    TOOLS.forEach(function (t) {
+      if (t.sep) { bar.appendChild(App.el('div', 'tool-sep')); return; }
+      var b = App.el('button', 'tool');
+      b.title = t.tip;
+      b.dataset.tip = t.tip;
+      b.id = 'tool-' + t.id;
+      var ico = App.el('span', 't-ico');
+      if (/^</.test(String(t.ico))) ico.innerHTML = t.ico; else ico.textContent = t.ico;
+      if (t.bold) ico.style.fontWeight = '800';
+      if (t.italic) ico.style.fontStyle = 'italic';
+      if (t.under) ico.style.textDecoration = 'underline';
+      b.appendChild(ico);
+      b.appendChild(App.el('span', 't-lbl', t.lbl));
+      b.onclick = function () {
+        if (App.editing) App.commitEdit();
+        if (t.style) T.toggleStyle(t.style);
+        else if (t.fn) t.fn();
+      };
+      bar.appendChild(b);
+    });
+  };
+
+  T.syncToolStates = function () {
+    var st = App.styleOf(App.sel.r, App.sel.c);
+    ['b', 'i', 'u'].forEach(function (k) {
+      var b = App.$('#tool-' + k);
+      if (b) b.classList.toggle('on', !!st[k]);
+    });
+    var bd = App.$('#tool-bd');
+    if (bd) bd.classList.toggle('on', st.bd === 'all');
+    [['rup', 'currency'], ['pct', 'percent'], ['dec', 'decimal'], ['date', 'date']].forEach(function (p) {
+      var b = App.$('#tool-' + p[0]);
+      if (b) b.classList.toggle('on', (st.fmt || 'general') === p[1]);
+    });
+  };
+
+  // ---------------- drawer ----------------
+  var DRAWER = [
+    {
+      title: 'Akshar aur rang', items: [
+        { ico: 'B', t: 'Mota akshar', s: 'Bold - Ctrl+B', fn: function () { T.toggleStyle('b'); } },
+        { ico: 'I', t: 'Tircha akshar', s: 'Italic - Ctrl+I', fn: function () { T.toggleStyle('i'); } },
+        { ico: 'U', t: 'Neeche rekha', s: 'Underline - Ctrl+U', fn: function () { T.toggleStyle('u'); } },
+        { ico: ICON('fontSize'), t: 'Akshar ka size', s: 'Chhota ya bada karo', fn: function () { T.sizeDialog(); } },
+        { ico: ICON('align'), t: 'Align', s: 'Baayein / beech / daayein', fn: function () { T.alignDialog(); } },
+        { ico: ICON('palette'), t: 'Akshar ka rang', s: 'Text colour', fn: function () { T.colorDialog('fc'); } },
+        { ico: ICON('fill'), t: 'Background rang', s: 'Cell bharni', fn: function () { T.colorDialog('bg'); } },
+        { ico: ICON('border'), t: 'Border', s: 'Cell ke chaaro taraf line', fn: function () { T.toggleStyle('bd'); } },
+        { ico: ICON('copy'), t: 'Copy karo', s: 'Chune hue cell copy', fn: function () { T.copySelection(); } },
+        { ico: ICON('paste'), t: 'Paste karo', s: 'Copy ki hui cheez yahan chipkao', fn: function () { T.pasteFromClipboard(); } }
+      ]
+    },
+    {
+      title: 'Number ka roop', items: [
+        { ico: '₹', t: 'Rupaya', s: '1,234.50 ki tarah', fn: function () { T.setFmt('currency'); } },
+        { ico: '%', t: 'Pratishat', s: '0.45 ko 45% dikhao', fn: function () { T.setFmt('percent'); } },
+        { ico: '.0', t: 'Dasamlav (2 jagah)', s: '12.5 ko 12.50', fn: function () { T.setFmt('decimal'); } },
+        { ico: '#', t: 'Hazaar ka comma', s: '1234 ko 1,234', fn: function () { T.setFmt('number'); } },
+        { ico: ICON('calendar'), t: 'Tareekh', s: 'dd/mm/yyyy', fn: function () { T.setFmt('date'); } },
+        { ico: 'Aa', t: 'Seedha text', s: 'Koi format nahi', fn: function () { T.setFmt('general'); } },
+        { ico: '#', t: 'Indian comma', s: '1234567 ko 12,34,567', fn: function () { T.setFmt('indian'); } },
+        { ico: 'Aa', t: 'Wrap text', s: 'Lamba text cell mein tod do', fn: function () { T.toggleWrap(); } },
+        { ico: 'Aa', t: 'Time format', s: '0.75 ko 18:00', fn: function () { T.setFmt('time'); } },
+        { ico: '#', t: 'Fraction', s: '1.5 ko 1 1/2', fn: function () { T.setFmt('fraction'); } },
+        { ico: '#', t: 'Scientific', s: '1234 ko 1.23E+3', fn: function () { T.setFmt('scientific'); } },
+        { ico: '#', t: 'Apna format (custom)', s: 'Jaise 0.00 ya #,##0', fn: function () { T.customFormatDialog(); } },
+        { ico: ICON('border'), t: 'Cell jodo / todo (merge)', s: 'Do ya zyada cell ek bana do', fn: function () { T.mergeToggle(); } },
+        { ico: 'Aa', t: 'Font badlo', s: 'Akshar ka type (font family)', fn: function () { T.fontDialog(); } },
+        { ico: ICON('border'), t: 'Border style + rang', s: 'Thin / mota / dashed / dotted / double', fn: function () { T.borderDialog(); } },
+        { ico: ICON('align'), t: 'Indent (andar khol)', s: 'Text ko andar sarako', fn: function () { T.indentStep(1); } },
+        { ico: ICON('sortAsc'), t: 'Text ghumaо', s: 'Text ko 45 / 90 degree ghumao', fn: function () { T.rotateDialog(); } },
+        { ico: ICON('palette'), t: 'Rang rule (conditional)', s: 'Chhoti-badi value par rang', fn: function () { T.cfDialog(); } },
+        { ico: ICON('list'), t: 'Dropdown banao', s: 'Cell ke liye chuni hui values', fn: function () { T.validationDialog(); } },
+        { ico: ICON('sheet'), t: 'Pivot table', s: 'Data ka summary - kis column se, kya jodna hai', fn: function () { T.pivotDialog(); } }
+      ]
+    },
+    {
+      title: 'Rows aur columns', items: [
+        { ico: ICON('plus'), t: 'Row jodo', s: 'Chuni hui jagah ke upar', fn: function () { T.insertRows(1); } },
+        { ico: ICON('trash'), t: 'Row hatao', s: 'Chuni hui row delete', fn: function () { T.deleteRows(1); } },
+        { ico: ICON('colWidth'), t: 'Column jodo', s: 'Baayein taraf naya column', fn: function () { T.insertCols(1); } },
+        { ico: ICON('sort'), t: 'Column hatao', s: 'Chuna hua column delete', fn: function () { T.deleteCols(1); } },
+        { ico: ICON('colWidth'), t: 'Column chaudai', s: 'Column ko chauda ya patla karo', fn: function () { T.widthDialog(); } },
+        { ico: ICON('rowHeight'), t: 'Row unchai', s: 'Row ko uncha ya nicha karo', fn: function () { T.heightDialog(); } },
+        { ico: ICON('freeze'), t: 'Header freeze', s: 'Pehli row ko upar hi rakho', fn: function () { T.toggleFreeze(); } },
+        { ico: ICON('freeze'), t: 'Column freeze', s: 'Pehla column baayein hi rakho', fn: function () { T.toggleFreezeCol(); } },
+        { ico: ICON('clear'), t: 'Duplicate hatao', s: 'Ek jaise rows hata do', fn: function () { T.removeDuplicates(); } }
+      ]
+    },
+    {
+      title: 'Sheet aur file', items: [
+        { ico: ICON('list'), t: 'Data tools', s: 'Go To, text to columns, paste special, format painter', fn: function () { T.dataTools(); } },
+        { ico: ICON('border'), t: 'Row / Column', s: 'Chhupao, auto-fit, chaudai, fix', fn: function () { T.rowColDialog(); } },
+        { ico: ICON('sheet'), t: 'Sheet copy karo', s: 'Poori sheet ki copy', fn: function () { T.copySheet(); } },
+        { ico: ICON('sort'), t: 'Sheet aage / peeche', s: 'Tab ka kram badlo', fn: function () { T.moveSheet(-1); } },
+        { ico: ICON('file'), t: 'Sheet chhupao / dikhao', s: 'Tab chhupa do', fn: function () { T.hideSheet(); } },
+        { ico: ICON('palette'), t: 'Sheet tab ka rang', s: 'Tab ko rang do', fn: function () { T.tabColor(); } },
+        { ico: ICON('help'), t: 'Sheet lock / unlock', s: 'Galti se badalne se bachao', fn: function () { T.toggleProtect(); } },
+        { ico: ICON('print'), t: 'Page setup', s: 'Print - khada ya aada', fn: function () { T.pageSetup(); } },
+        { ico: ICON('plus'), t: 'Nayi sheet', s: 'Ek aur sheet banao', fn: function () { T.addSheet(); } },
+        { ico: ICON('edit'), t: 'Sheet ka naam badlo', s: 'Rename', fn: function () { T.renameSheet(); } },
+        { ico: ICON('trash'), t: 'Sheet delete', s: 'Poori sheet hatao', fn: function () { T.deleteSheet(); } },
+        { ico: ICON('save'), t: 'Save karo (.szy)', s: 'Apni file - saara kaam andar (Ctrl+S)', fn: function () { T.saveSZY(); } },
+        { ico: ICON('open'), t: 'File kholo', s: '.szy, Excel, CSV ya recent (Ctrl+O)', fn: function () { T.openMenu(); } },
+        { ico: ICON('plus'), t: 'Naya (khaali / template / paste)', s: 'Naya kaam shuru karo', fn: function () { T.newMenu(); } },
+        { ico: ICON('sheet'), t: 'Template gallery (31)', s: 'Ready sheet - bill, salary, marksheet...', fn: function () { T.templateGallery(); } },
+        { ico: ICON('save'), t: 'Save as (naam ke saath)', s: 'File ka naam khud do', fn: function () { T.saveAs(); } },
+        { ico: ICON('excel'), t: 'Convert to Excel', s: '.szy ya ye sheet se .xlsx banao', fn: function () { T.exportXLSX(); } },
+        { ico: ICON('file'), t: 'CSV save karo', s: 'CSV file download', fn: function () { T.exportCSV(); } },
+        { ico: ICON('print'), t: 'Print / PDF', s: 'Kaagaz par ya PDF mein', fn: function () { T.printSheet(); } },
+        { ico: ICON('broom'), t: 'Sab khaali karo', s: 'Naya kaam shuru karo (naya sheet)', fn: function () { T.freshStart(); } }
+      ]
+    },
+    {
+      title: 'Sikho aur madad', items: [
+        { ico: ICON('tour'), t: 'Seekho (5 minute)', s: 'Chhota guided tour', fn: function () { window.Tour.start(); } },
+        { ico: ICON('align'), t: 'Vertical align', s: 'Text upar / beech / neeche', fn: function () { T.valignDialog(); } },
+        { ico: ICON('money'), t: 'Negative number', s: 'Laal rang ya bracket', fn: function () { T.negativeDialog(); } },
+        { ico: ICON('palette'), t: 'Add-on (12 tool)', s: 'GST, EMI, unit converter, age, text, random, duplicate', fn: function () { T.addonPanel(); } },
+        { ico: ICON('palette'), t: 'Dark mode', s: 'Aankhon ke liye aaram (raat mein)', fn: function () { T.toggleDark(); } },
+        { ico: ICON('help'), t: 'Madad - saare button ka matlab', s: 'Ek jagah poori list', fn: function () { T.helpSheet(); } },
+        { ico: ICON('money'), t: 'Kharche ka hisaab sample', s: 'Ready sheet - try karo', fn: function () { T.loadSample('kharche'); } },
+        { ico: ICON('book'), t: 'Marks sheet sample', s: 'Total aur percentage ready', fn: function () { T.loadSample('marks'); } },
+        { ico: ICON('list'), t: 'Kaam ki list sample', s: 'Roz ke kaam', fn: function () { T.loadSample('kaam'); } }
+      ]
+    }
+  ];
+
+  T.buildDrawer = function () {
+    var body = App.$('#drawerBody');
+    body.innerHTML = '';
+    DRAWER.forEach(function (g) {
+      var wrap = App.el('div', 'drawer-group');
+      wrap.appendChild(App.el('h4', null, g.title));
+      g.items.forEach(function (it) {
+        var b = App.el('button', 'dbtn');
+        var diEl = App.el('span', 'di');
+        if (/^</.test(String(it.ico))) diEl.innerHTML = it.ico; else diEl.textContent = it.ico;
+        b.appendChild(diEl);
+        var txt = App.el('span');
+        txt.appendChild(App.el('b', null, it.t));
+        txt.appendChild(App.el('small', null, it.s));
+        b.appendChild(txt);
+        b.onclick = function () { T.closeDrawer(); if (App.editing) App.commitEdit(); it.fn(); };
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+    });
+  };
+  T.openDrawer = function () { App.$('#drawerWrap').classList.remove('hidden'); };
+  T.closeDrawer = function () { App.$('#drawerWrap').classList.add('hidden'); };
+
+  // ---------------- formatting ----------------
+  function eachSelected(fn) {
+    var rg = App.range();
+    for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) fn(r, c);
+  }
+
+  T.toggleStyle = function (key) {
+    App.pushUndo();
+    var st = App.styleOf(App.sel.r, App.sel.c);
+    var on;
+    if (key === 'bd') on = st.bd !== 'all';
+    else on = !st[key];
+    eachSelected(function (r, c) {
+      var s = App.ensureStyle(r, c);
+      if (key === 'bd') { if (on) s.bd = 'all'; else delete s.bd; }
+      else { if (on) s[key] = true; else delete s[key]; }
+    });
+    App.paintAll(); App.save(); T.syncToolStates();
+    var names = { b: 'Mota akshar', i: 'Tircha akshar', u: 'Neeche rekha', bd: 'Border' };
+    App.toast(names[key] + (on ? ' chalu' : ' band'));
+  };
+
+  T.setFmt = function (fmt) {
+    App.pushUndo();
+    eachSelected(function (r, c) {
+      var s = App.ensureStyle(r, c);
+      if (fmt === 'general') delete s.fmt; else s.fmt = fmt;
+    });
+    App.paintAll(); App.save(); T.syncToolStates();
+    var names = { currency: 'Rupaya format', percent: 'Pratishat format', decimal: '2 dasamlav', number: 'Comma wala number', date: 'Tareekh format', general: 'Simple text' };
+    App.toast(names[fmt] + ' lag gaya');
+  };
+
+  T.colorDialog = function (which) {
+    var wrap = App.el('div');
+    var p = App.el('p', 'hint');
+    p.textContent = which === 'fc' ? 'Akshar ka rang chuno (text colour).' : 'Cell ke peeche ka rang chuno (fill colour).';
+    wrap.appendChild(p);
+    var grid = App.el('div', 'swatch-grid');
+    var chosen = null;
+    COLORS.forEach(function (col) {
+      var s = App.el('button', 'swatch');
+      s.style.background = col;
+      s.title = col;
+      s.onclick = function () {
+        grid.querySelectorAll('.swatch').forEach(function (x) { x.classList.remove('on'); });
+        s.classList.add('on'); chosen = col;
+      };
+      grid.appendChild(s);
+    });
+    wrap.appendChild(grid);
+    var hexWrap = App.el('div');
+    hexWrap.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:10px';
+    var hexIn = App.el('input');
+    hexIn.type = 'text';
+    hexIn.placeholder = '#0f766e';
+    hexIn.style.cssText = 'flex:1;padding:8px;border:1px solid #d7e3e0;border-radius:9px;font-family:ui-monospace,monospace;font-size:13px';
+    var hexGo = App.el('button', 'btn', 'Lagao');
+    hexGo.onclick = function () {
+      var v = String(hexIn.value || '').trim();
+      if (!/^#?[0-9a-fA-F]{6}$/.test(v)) { App.toast('Hex code aisa likho: #0f766e'); return; }
+      if (v.charAt(0) !== '#') v = '#' + v;
+      App.applyColor(which, v);
+    };
+    hexWrap.appendChild(hexIn); hexWrap.appendChild(hexGo);
+    wrap.appendChild(hexWrap);
+    var clearBtn = App.el('button', 'btn ghost', 'Rang hatao (koi rang nahi)');
+    clearBtn.style.marginTop = '10px';
+    clearBtn.onclick = function () { chosen = 'none'; App.applyColor(which, 'none'); };
+    wrap.appendChild(clearBtn);
+    App.modal({
+      title: which === 'fc' ? 'Akshar ka rang' : 'Background rang',
+      body: wrap,
+      buttons: [
+        { label: 'Lagao', kind: 'primary', onClick: function () { if (chosen) App.applyColor(which, chosen); } }
+      ]
+    });
+  };
+
+  App.applyColor = function (which, col) {
+    App.pushUndo();
+    eachSelected(function (r, c) {
+      var s = App.ensureStyle(r, c);
+      if (col === 'none') { if (which === 'fc') delete s.fc; else delete s.bg; }
+      else if (which === 'fc') s.fc = col; else s.bg = col;
+    });
+    App.paintAll(); App.save();
+    App.toast(col === 'none' ? 'Rang hata diya' : 'Rang lag gaya');
+  };
+
+  T.sizeDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Akshar ka size chuno:'));
+    var row = App.el('div', 'chip-row');
+    [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72].forEach(function (n) {
+      var b = App.el('button', 'chip', String(n));
+      b.onclick = function () { T.applySize(n); };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    var clear = App.el('button', 'btn ghost', 'Normal size (default)');
+    clear.style.marginTop = '10px';
+    clear.onclick = function () { T.applySize(0); };
+    wrap.appendChild(clear);
+    App.modal({ title: 'Akshar ka size', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+  T.applySize = function (n) {
+    App.pushUndo();
+    eachSelected(function (r, c) {
+      var s = App.ensureStyle(r, c);
+      if (!n) delete s.fs; else s.fs = n;
+    });
+    App.paintAll(); App.save();
+    App.toast(n ? 'Size ' + n + ' lag gaya' : 'Normal size');
+  };
+
+  T.alignDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Text kahan rahe?'));
+    var row = App.el('div', 'chip-row');
+    [['left', 'Baayein'], ['center', 'Beech mein'], ['right', 'Daayein']].forEach(function (p) {
+      var b = App.el('button', 'chip', p[1]);
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, c) { App.ensureStyle(r, c).al = p[0]; });
+        App.paintAll(); App.save(); App.toast('Align lag gaya');
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Align', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  // ---------------- selection data ops ----------------
+  T.clearSelection = function () {
+    App.pushUndo();
+    eachSelected(function (r, c) { App.setRaw(r, c, ''); });
+    App.repaint(); T.syncToolStates();
+    App.toast('Saaf ho gaya');
+  };
+
+  T.quickSum = function () {
+    var rg = App.range();
+    var target;
+    if (rg.r1 === rg.r2 && rg.c1 === rg.c2) {
+      // sum the numeric run above this cell in the same column
+      var c = rg.c1, start = null;
+      for (var r = rg.r1 - 1; r >= 1; r--) {
+        var v = App.valueOf(r, c);
+        if (v.kind === 'number') start = r; else break;
+      }
+      if (start === null) { App.toast('Is column mein upar koi number nahi mila'); return; }
+      rg = { r1: start, r2: rg.r1 - 1, c1: c, c2: c };
+      target = { r: rg.r1 > 1 ? App.sel.r : App.sel.r, c: c };
+      target = { r: rg.r2 + 1, c: c };
+    } else {
+      target = { r: rg.r2 + 1, c: rg.c1 };
+    }
+    var f = '=SUM(' + Engine.refStr(rg.c1, rg.r1) + ':' + Engine.refStr(rg.c2, rg.r2) + ')';
+    App.pushUndo();
+    App.setRaw(target.r, target.c, f);
+    App.repaint();
+    App.setSel(target.r, target.c);
+    App.toast('Jod nikal diya: ' + Engine.refStr(target.c, target.r));
+  };
+
+  T.copySelection = function () {
+    var rg = App.range();
+    var lines = [], matrix = [];
+    for (var r = rg.r1; r <= rg.r2; r++) {
+      var row = [], mrow = [];
+      for (var c = rg.c1; c <= rg.c2; c++) {
+        row.push(App.displayText(r, c));
+        var cell = App.getCell(r, c);
+        mrow.push({ raw: cell ? (cell.raw == null ? '' : String(cell.raw)) : '', style: cell && cell.style ? JSON.parse(JSON.stringify(cell.style)) : {} });
+      }
+      lines.push(row.join('\t'));
+      matrix.push(mrow);
+    }
+    var txt = lines.join('\n');
+    App.clip = { text: txt, cut: false, range: rg, matrix: matrix };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { App.toast('Copy ho gaya'); }, function () { App.toast('Copy ho gaya (sheet ke andar paste karo)'); });
+    } else App.toast('Copy ho gaya');
+  };
+
+  T.cutSelection = function () {
+    T.copySelection();
+    App.clip.cut = true;
+    App.clip.matrix = App.clip.matrix;
+    App.toast('Cut ho gaya - ab paste karo');
+  };
+
+  T.pasteFromClipboard = function () {
+    // pehle apni sheet ki copy (formula ke saath), phir system clipboard
+    if (App.clip && App.clip.matrix) { T.pasteMatrix(); return; }
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      App.toast('Is browser mein paste support nahi - cell par long-press karke paste karo');
+      return;
+    }
+    navigator.clipboard.readText().then(function (txt) {
+      if (!txt) { App.toast('Clipboard khaali hai'); return; }
+      T.pasteText(txt);
+    }, function () {
+      App.toast('Clipboard padhne ki permission nahi mili - cell par long-press karke paste karo', 3200);
+    });
+  };
+
+  // formula ko shift karo: $ wale hisse fixed rehte hain
+  function shiftRefs(formula, dRow, dCol) {
+    return '=' + formula.slice(1).replace(/(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})/g, function (m, cabs, col, rabs, row) {
+      var nc = Engine.colToNum(col) + (cabs ? 0 : dCol);
+      var nr = parseInt(row, 10) + (rabs ? 0 : dRow);
+      if (nc < 1 || nr < 1) return '#REF!';
+      return cabs + Engine.numToCol(nc) + rabs + nr;
+    });
+  }
+  T.shiftRefs = shiftRefs;
+
+  T.pasteText = function (txt) {
+    // apni copy (sheet ke andar) - formula ke saath paste karo
+    if (App.clip && App.clip.matrix && txt === App.clip.text) {
+      T.pasteMatrix();
+      return;
+    }
+    var rows = txt.replace(/\r/g, '').split('\n');
+    if (rows.length && rows[rows.length - 1] === '') rows.pop();
+    App.pushUndo();
+    var r0 = App.sel.r, c0 = App.sel.c;
+    var needR = r0 + rows.length, needC = c0 + Math.max.apply(null, rows.map(function (l) { return l.split('\t').length; }));
+    var shp = App.sheet();
+    if (needR > shp.rows || needC > shp.cols) {
+      shp.rows = Math.max(shp.rows, needR + 10);
+      shp.cols = Math.max(shp.cols, needC + 2);
+      App.buildGrid();
+    }
+    rows.forEach(function (line, i) {
+      var parts = line.split('\t');
+      parts.forEach(function (v, j) {
+        var val = v;
+        if (/^=/.test(val)) { /* keep formula as typed */ }
+        App.setRaw(r0 + i, c0 + j, val);
+      });
+    });
+    if (App.clip && App.clip.cut) {
+      var rg = App.clip.range;
+      for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) App.setRaw(r, c, '');
+      App.clip = null;
+    }
+    App.repaint();
+    App.setSel(r0, c0, r0 + rows.length - 1, c0 + Math.max.apply(null, rows.map(function (l) { return l.split('\t').length; })) - 1);
+    App.toast('Paste ho gaya');
+  };
+
+  // Excel jaise reference shift: $ wali jagah fixed rehti hai
+  function shiftFormula(formula, dRow, dCol) {
+    return '=' + formula.slice(1).replace(/(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})/g, function (m, cabs, col, rabs, row) {
+      var nc = Engine.colToNum(col) + (cabs ? 0 : dCol);
+      var nr = parseInt(row, 10) + (rabs ? 0 : dRow);
+      if (nc < 1 || nr < 1) return m;
+      return cabs + Engine.numToCol(nc) + rabs + nr;
+    });
+  }
+
+  T.fillDown = function () {
+    var rg = App.range();
+    if (rg.r2 <= rg.r1) { App.toast('Pehle 2 ya zyada cell chuno (upar wala bharna hai)'); return; }
+    App.pushUndo();
+    for (var c = rg.c1; c <= rg.c2; c++) {
+      var src = App.getCell(rg.r1, c);
+      var srcRaw = src ? src.raw : '';
+      var srcStyle = JSON.parse(JSON.stringify(src && src.style || {}));
+      for (var r = rg.r1 + 1; r <= rg.r2; r++) {
+        // shift relative refs down like Excel does
+        var val = srcRaw;
+        if (typeof val === 'string' && val.charAt(0) === '=') val = shiftFormula(val, r - rg.r1, 0);
+        App.setRaw(r, c, val);
+        var st = App.ensureStyle(r, c);
+        Object.keys(st).forEach(function (k) { delete st[k]; });
+        Object.keys(srcStyle).forEach(function (k) { st[k] = srcStyle[k]; });
+      }
+    }
+    App.repaint();
+    App.toast('Neeche bhar diya');
+  };
+
+  T.pasteMatrix = function () {
+    var clip = App.clip;
+    if (!clip || !clip.matrix) return;
+    var r0 = App.sel.r, c0 = App.sel.c;
+    var dRow = r0 - clip.range.r1, dCol = c0 - clip.range.c1;
+    var shp = App.sheet();
+    var needR = r0 + clip.matrix.length, needC = c0 + clip.matrix[0].length;
+    App.pushUndo();
+    if (needR > shp.rows || needC > shp.cols) {
+      shp.rows = Math.max(shp.rows, needR + 10);
+      shp.cols = Math.max(shp.cols, needC + 2);
+      App.buildGrid();
+    }
+    clip.matrix.forEach(function (row, i) {
+      row.forEach(function (src, j) {
+        var raw = src.raw;
+        if (!clip.cut && typeof raw === 'string' && raw.charAt(0) === '=') raw = shiftRefs(raw, dRow, dCol);
+        App.setRaw(r0 + i, c0 + j, raw);
+        var st = App.ensureStyle(r0 + i, c0 + j);
+        Object.keys(st).forEach(function (k) { delete st[k]; });
+        Object.keys(src.style || {}).forEach(function (k) { st[k] = src.style[k]; });
+      });
+    });
+    if (clip.cut) {
+      var rg = clip.range;
+      for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) App.setRaw(r, c, '');
+      App.clip = null;
+    }
+    App.repaint();
+    App.setSel(r0, c0, r0 + clip.matrix.length - 1, c0 + clip.matrix[0].length - 1);
+    App.toast(clip.cut ? 'Move ho gaya' : 'Paste ho gaya (formula ke saath)');
+  };
+
+  // ---------- #1 insert/delete ke baad formula refs theek karo ----------
+  function mapAllFormulas(fn) {
+    var book = App.book;
+    Object.keys(book.sheets).forEach(function (sn) {
+      var cells = book.sheets[sn].cells;
+      Object.keys(cells).forEach(function (ref) {
+        var cell = cells[ref];
+        if (!cell || typeof cell.raw !== 'string' || cell.raw.charAt(0) !== '=') return;
+        cell.raw = '=' + cell.raw.slice(1).replace(/(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})/g, function (m, cabs, col, rabs, row) {
+          var res = fn(Engine.colToNum(col), parseInt(row, 10));
+          if (!res) return '#REF!';
+          return cabs + Engine.numToCol(res.c) + rabs + res.r;
+        });
+        delete cell.ast; delete cell.astSrc;
+      });
+    });
+  }
+  T.mapAllFormulas = mapAllFormulas;
+
+  function shiftMerges(isRow, at, n, delCount) {
+    Object.keys(App.book.sheets).forEach(function (sn) {
+      var sh = App.book.sheets[sn];
+      if (!sh.merges || !sh.merges.length) return;
+      sh.merges = sh.merges.map(function (m) {
+        var a1 = isRow ? m.r1 : m.c1, a2 = isRow ? m.r2 : m.c2;
+        if (delCount) {
+          if (a1 >= at && a2 < at + delCount) return null;
+          if (a1 >= at + delCount) { a1 -= delCount; a2 -= delCount; }
+          else if (a2 >= at + delCount) { a2 -= delCount; }
+          else if (a2 >= at) { a2 = at - 1; }
+        } else {
+          if (a1 >= at) { a1 += n; a2 += n; }
+          else if (a2 >= at) { a2 += n; }
+        }
+        if (a2 < a1) return null;
+        if (isRow) return { r1: a1, c1: m.c1, r2: a2, c2: m.c2 };
+        return { r1: m.r1, c1: a1, r2: m.r2, c2: a2 };
+      }).filter(Boolean);
+    });
+  }
+
+  // ---------------- rows / columns ----------------
+  T.insertRows = function (n) {
+    var sh = App.sheet(), at = App.range().r1;
+    App.pushUndo();
+    mapAllFormulas(function (c, r) { return { c: c, r: r >= at ? r + n : r }; });
+    shiftMerges(true, at, n, 0);
+    var newCells = {};
+    for (var ref in sh.cells) {
+      var p = Engine.parseRef(ref); if (!p) continue;
+      var nr = p.r >= at ? p.r + n : p.r;
+      newCells[Engine.refStr(p.c, nr)] = sh.cells[ref];
+    }
+    sh.cells = newCells;
+    sh.rows += n;
+    var newRH = {};
+    Object.keys(sh.rowH).forEach(function (k) {
+      var r = +k; newRH[r >= at ? r + n : r] = sh.rowH[k];
+    });
+    sh.rowH = newRH;
+    App.rebuild();
+    App.toast(n + ' row jod di');
+  };
+
+  T.deleteRows = function (n) {
+    var sh = App.sheet(), rg = App.range();
+    if (sh.rows - n < 10) { App.toast('Itni row delete nahi kar sakte'); return; }
+    App.pushUndo();
+    mapAllFormulas(function (c, r) {
+      if (r >= rg.r1 && r <= rg.r2) return null;
+      return { c: c, r: r > rg.r2 ? r - n : r };
+    });
+    shiftMerges(true, rg.r1, n, n);
+    var newCells = {};
+    for (var ref in sh.cells) {
+      var p = Engine.parseRef(ref); if (!p) continue;
+      if (p.r >= rg.r1 && p.r <= rg.r2) continue;
+      var nr = p.r > rg.r2 ? p.r - n : p.r;
+      newCells[Engine.refStr(p.c, nr)] = sh.cells[ref];
+    }
+    sh.cells = newCells;
+    sh.rows -= n;
+    App.rebuild();
+    App.toast('Row delete ho gayi');
+  };
+
+  T.insertCols = function (n) {
+    var sh = App.sheet(), at = App.range().c1;
+    App.pushUndo();
+    mapAllFormulas(function (c, r) { return { c: c >= at ? c + n : c, r: r }; });
+    shiftMerges(false, at, n, 0);
+    var newCells = {};
+    for (var ref in sh.cells) {
+      var p = Engine.parseRef(ref); if (!p) continue;
+      var nc = p.c >= at ? p.c + n : p.c;
+      newCells[Engine.refStr(nc, p.r)] = sh.cells[ref];
+    }
+    sh.cells = newCells;
+    sh.cols += n;
+    var newCW = {};
+    Object.keys(sh.colW).forEach(function (k) { var c = +k; newCW[c >= at ? c + n : c] = sh.colW[k]; });
+    sh.colW = newCW;
+    App.rebuild();
+    App.toast('Column jod diya');
+  };
+
+  T.deleteCols = function (n) {
+    var sh = App.sheet(), rg = App.range();
+    if (sh.cols - n < 5) { App.toast('Itne column delete nahi kar sakte'); return; }
+    App.pushUndo();
+    mapAllFormulas(function (c, r) {
+      if (c >= rg.c1 && c <= rg.c2) return null;
+      return { c: c > rg.c2 ? c - n : c, r: r };
+    });
+    shiftMerges(false, rg.c1, n, n);
+    var newCells = {};
+    for (var ref in sh.cells) {
+      var p = Engine.parseRef(ref); if (!p) continue;
+      if (p.c >= rg.c1 && p.c <= rg.c2) continue;
+      var nc = p.c > rg.c2 ? p.c - n : p.c;
+      newCells[Engine.refStr(nc, p.r)] = sh.cells[ref];
+    }
+    sh.cells = newCells;
+    sh.cols -= n;
+    App.rebuild();
+    App.toast('Column delete ho gaya');
+  };
+
+  T.widthDialog = function () {
+    var c = App.range().c1, sh = App.sheet();
+    var wrap = App.el('div');
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Column ' + Engine.numToCol(c) + ' ki chaudai (pixels)'));
+    var inp = App.el('input');
+    inp.type = 'number'; inp.value = sh.colW[c] || 96; inp.min = 40; inp.max = 400;
+    f.appendChild(inp); wrap.appendChild(f);
+    wrap.appendChild(App.el('p', 'hint', '96 normal hai. 150 se chauda, 60 se patla.'));
+    App.modal({
+      title: 'Column chaudai', body: wrap,
+      buttons: [{ label: 'Lagao', kind: 'primary', onClick: function () { sh.colW[c] = Math.max(40, Math.min(400, +inp.value || 96)); App.buildGrid(); App.save(); } }]
+    });
+  };
+
+  T.heightDialog = function () {
+    var r = App.range().r1, sh = App.sheet();
+    var wrap = App.el('div');
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Row ' + r + ' ki unchai (pixels)'));
+    var inp = App.el('input');
+    inp.type = 'number'; inp.value = sh.rowH[r] || 34; inp.min = 20; inp.max = 200;
+    f.appendChild(inp); wrap.appendChild(f);
+    App.modal({
+      title: 'Row unchai', body: wrap,
+      buttons: [{ label: 'Lagao', kind: 'primary', onClick: function () { sh.rowH[r] = Math.max(20, Math.min(200, +inp.value || 34)); App.buildGrid(); App.save(); } }]
+    });
+  };
+
+  T.toggleFreeze = function () {
+    var sh = App.sheet();
+    sh.freezeRow = !sh.freezeRow;
+    App.buildGrid(); App.save();
+    App.toast(sh.freezeRow ? 'Pehli row ab upar hi rahegi' : 'Freeze band');
+  };
+
+  // ---------------- sort ----------------
+  T.sortDialog = function () {
+    var wrap = App.el('div');
+    var used = usedRange();
+    wrap.appendChild(App.el('p', 'hint', 'Data ko chadhte (A→Z) ya utarte (Z→A) kram me lagao. Pehli row header maani jaati hai. 3 level tak sort ho sakta hai.'));
+    var levels = [];
+    var box = App.el('div');
+    wrap.appendChild(box);
+    function addLevel() {
+      if (levels.length >= 3) return;
+      var row = App.el('div');
+      row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px';
+      var sel = App.el('select');
+      sel.style.cssText = 'flex:1;padding:7px;border:1px solid #d7e3e0;border-radius:9px';
+      for (var c = used.c1; c <= used.c2; c++) {
+        var head = App.displayText(used.r1, c) || ('Column ' + Engine.numToCol(c));
+        var o = App.el('option', null, (levels.length === 0 ? 'Pehle: ' : (levels.length === 1 ? 'Doosre: ' : 'Teesre: ')) + Engine.numToCol(c) + ' - ' + head);
+        o.value = String(c);
+        if (c === App.sel.c && levels.length === 0) o.selected = true;
+        sel.appendChild(o);
+      }
+      var dirSel = App.el('select');
+      dirSel.style.cssText = 'padding:7px;border:1px solid #d7e3e0;border-radius:9px';
+      [['asc', 'A→Z'], ['desc', 'Z→A']].forEach(function (d) {
+        var o2 = App.el('option', null, d[1]); o2.value = d[0]; dirSel.appendChild(o2);
+      });
+      var lv = { sel: sel, dir: dirSel, row: row };
+      levels.push(lv);
+      row.appendChild(sel); row.appendChild(dirSel);
+      box.appendChild(row);
+      if (levels.length < 3) {
+        var more = App.el('button', 'btn ghost', '+ Ek level jodo');
+        more.style.marginTop = '2px';
+        more.onclick = function () { more.remove(); addLevel(); };
+        box.appendChild(more);
+      }
+    }
+    addLevel();
+    App.modal({
+      title: 'Sort karo', body: wrap,
+      buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sort karo', kind: 'primary', onClick: function () {
+            var specs = levels.map(function (lv) { return { col: +lv.sel.value, dir: lv.dir.value }; });
+            App.closeModal();
+            T.doSortMulti(specs);
+          }
+        }
+      ]
+    });
+  };;
+
+  function usedRange() {
+    var sh = App.sheet(), maxR = 1, maxC = 1;
+    for (var ref in sh.cells) {
+      var cell = sh.cells[ref];
+      if (!cell || !cell.raw) continue;
+      var p = Engine.parseRef(ref); if (!p) continue;
+      if (p.r > maxR) maxR = p.r;
+      if (p.c > maxC) maxC = p.c;
+    }
+    return { r1: 1, c1: 1, r2: maxR, c2: maxC };
+  }
+  T.usedRange = usedRange;
+
+  T.doSort = function (col, dir) { T.doSortMulti([{ col: col, dir: dir }]); };
+  T.doSortMulti = function (specs) {
+    var sh = App.sheet(), rg = App.range();
+    var range = (rg.r2 > rg.r1 && (rg.c2 - rg.c1) >= 0) ? rg : usedRange();
+    var headerRow = (range.r1 === 1) ? 1 : null;
+    var start = headerRow ? range.r1 + 1 : range.r1;
+    if (start >= range.r2) { App.toast('Sort ke liye data nahi hai'); return; }
+    if (!specs || !specs.length) { App.toast('Pehle column chuno'); return; }
+    App.pushUndo();
+    var rows = [];
+    for (var r = start; r <= range.r2; r++) {
+      var vals = [], styles = [], keys = [];
+      for (var c = range.c1; c <= range.c2; c++) {
+        var cell = App.getCell(r, c);
+        vals.push(cell ? cell.raw : '');
+        styles.push(cell && cell.style ? JSON.parse(JSON.stringify(cell.style)) : {});
+      }
+      specs.forEach(function (sp) { keys.push(sortKey(App.valueOf(r, sp.col))); });
+      rows.push({ vals: vals, styles: styles, keys: keys, row: r });
+    }
+    rows.forEach(function (row) { row.srcRow = row.row; });
+    function cmpOne(x, y) {
+      var blankX = x === '' || x === null || x === undefined, blankY = y === '' || y === null || y === undefined;
+      if (blankX && blankY) return 0;
+      if (blankX) return 1;
+      if (blankY) return -1;
+      if (typeof x === 'number' && typeof y === 'number') return x - y;
+      return String(x).localeCompare(String(y), 'hi');
+    }
+    rows.sort(function (a, b) {
+      for (var k = 0; k < specs.length; k++) {
+        var res = cmpOne(a.keys[k], b.keys[k]);
+        if (res !== 0) return specs[k].dir === 'desc' ? -res : res;
+      }
+      return 0;
+    });
+    for (var r2 = start; r2 <= range.r2; r2++) for (var c2 = range.c1; c2 <= range.c2; c2++) App.setRaw(r2, c2, '');
+    rows.forEach(function (row, idx) {
+      var r3 = start + idx;
+      var delta = r3 - row.srcRow;
+      row.vals.forEach(function (v, j2) {
+        var c3 = range.c1 + j2;
+        if (v !== '' && v != null) {
+          var out = v;
+          if (delta && typeof out === 'string' && out.charAt(0) === '=') out = shiftRefs(out, delta, 0);
+          App.setRaw(r3, c3, out);
+        }
+        var st = App.ensureStyle(r3, c3);
+        Object.keys(st).forEach(function (k2) { delete st[k2]; });
+        Object.keys(row.styles[j2] || {}).forEach(function (k2) { st[k2] = row.styles[j2][k2]; });
+      });
+    });
+    App.rebuild();
+    var txt = specs.length > 1 ? (specs.length + ' level se sort ho gaya') : ('Sort ho gaya (' + (specs[0].dir === 'asc' ? 'chadhta' : 'utarta') + ')');
+    App.toast(txt);
+  };;
+  function sortKey(v) {
+    if (v.kind === 'number') return v.v;
+    if (v.kind === 'blank') return '';
+    if (v.kind === 'error') return '';
+    return String(v.v == null ? '' : v.v);
+  }
+
+  // ---------------- filter ----------------
+  T.filterDialog = function () {
+    var sh = App.sheet(), used = usedRange();
+    var wrap = App.el('div');
+    if (sh.filter) {
+      var cur = sh.filter.values ? sh.filter.values.join(', ') : sh.filter.value;
+      var p = App.el('p', 'hint', 'Abhi filter laga hai: ' + Engine.numToCol(sh.filter.col) + ' = ' + cur);
+      wrap.appendChild(p);
+      var off = App.el('button', 'btn ghost', 'Filter hatao - saari rows wapas');
+      off.onclick = function () { sh.filter = null; applyFilter(); App.closeModal(); App.toast('Filter hat gaya'); };
+      wrap.appendChild(off);
+      wrap.appendChild(App.el('hr'));
+    }
+    wrap.appendChild(App.el('p', 'hint', 'Ek ya zyada value chuno - sirf wahi rows dikhengi.'));
+    var colField = App.el('div', 'field');
+    colField.appendChild(App.el('label', null, 'Kis column par filter?'));
+    var sel = App.el('select');
+    for (var c = used.c1; c <= used.c2; c++) {
+      var head = App.displayText(used.r1, c) || ('Column ' + Engine.numToCol(c));
+      var o = App.el('option', null, Engine.numToCol(c) + ' - ' + head);
+      o.value = String(c);
+      if (c === App.sel.c) o.selected = true;
+      sel.appendChild(o);
+    }
+    colField.appendChild(sel); wrap.appendChild(colField);
+    var valField = App.el('div', 'field');
+    valField.appendChild(App.el('label', null, 'Kaunsi values dikhein? (ek se zyada chun sakte ho)'));
+    var list = App.el('div');
+    list.style.cssText = 'max-height:180px;overflow:auto;border:1px solid #e3ecea;border-radius:10px;padding:6px';
+    valField.appendChild(list);
+    wrap.appendChild(valField);
+    var checks = [];
+    function fillValues() {
+      list.innerHTML = '';
+      checks = [];
+      var col = +sel.value, seen = {}, vals = [];
+      for (var r = used.r1 + 1; r <= used.r2; r++) {
+        var t = App.displayText(r, col);
+        if (t !== '' && !seen[t]) { seen[t] = 1; vals.push(t); }
+      }
+      if (!vals.length) { list.appendChild(App.el('p', 'hint', 'Is column me koi value nahi')); return; }
+      vals.slice(0, 200).forEach(function (v) {
+        var row = App.el('label');
+        row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:13px';
+        var cb = App.el('input');
+        cb.type = 'checkbox';
+        cb.value = v;
+        cb.checked = true;
+        checks.push(cb);
+        row.appendChild(cb);
+        row.appendChild(App.el('span', null, v));
+        list.appendChild(row);
+      });
+    }
+    sel.onchange = fillValues;
+    fillValues();
+    App.modal({
+      title: 'Filter', body: wrap,
+      buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Filter lagao', kind: 'primary', onClick: function () {
+            var chosen = checks.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+            if (!chosen.length) { App.toast('Kam se kam ek value chuno'); return false; }
+            if (chosen.length === checks.length) { sh.filter = null; }
+            else { sh.filter = { col: +sel.value, values: chosen, headerRow: used.r1 }; }
+            applyFilter();
+            App.closeModal();
+            App.toast(chosen.length === checks.length ? 'Filter hataya' : (chosen.length + ' value par filter laga'));
+          }
+        }
+      ]
+    });
+  };;
+
+  function applyFilter() {
+    var sh = App.sheet();
+    var trs = App.$('#gridBody').rows;
+    for (var i = 0; i < trs.length; i++) {
+      var r = i + 1;
+      var hide = false;
+      if (sh.filter) {
+        if (r === (sh.filter.headerRow || 1)) hide = false;
+        else {
+          var t = App.displayText(r, sh.filter.col);
+          var any = false;
+          for (var c = 1; c <= sh.cols; c++) if (App.displayText(r, c) !== '') { any = true; break; }
+          var keep;
+          if (sh.filter.values) keep = sh.filter.values.indexOf(t) > -1;
+          else keep = t === sh.filter.value;
+          hide = any && !keep;
+        }
+      }
+      trs[i].classList.toggle('filtered-out', hide);
+    }
+    App.save();
+  }
+  T.applyFilter = applyFilter;
+
+  // ---------------- find & replace ----------------
+  T.findReplace = function () {
+    var wrap = App.el('div');
+    var f1 = App.el('div', 'field');
+    f1.appendChild(App.el('label', null, 'Kya dhoondna hai?'));
+    var find = App.el('input'); find.type = 'text'; find.placeholder = 'jaise: Gopal ya 250';
+    f1.appendChild(find); wrap.appendChild(f1);
+    var f2 = App.el('div', 'field');
+    f2.appendChild(App.el('label', null, 'Isse badalna hai (khaali chhodo to sirf dhoondega)'));
+    var rep = App.el('input'); rep.type = 'text'; rep.placeholder = 'nayi value';
+    f2.appendChild(rep); wrap.appendChild(f2);
+    wrap.appendChild(App.el('p', 'hint', 'Poori sheet mein dhoondta hai. Bade-chhote akshar ka farak nahi padta.'));
+    App.modal({
+      title: 'Dhoondo aur badlo', body: wrap,
+      buttons: [
+        {
+          label: 'Dhoondo', kind: 'ghost', keepOpen: true, onClick: function () { T.findNext(find.value); }
+        },
+        {
+          label: 'Sab badlo', kind: 'primary', onClick: function () {
+            if (!find.value) { App.toast('Pehle likho kya dhoondna hai'); return false; }
+            if (!rep.value) { App.toast('Badalne wali value likho'); return false; }
+            var n = T.replaceAll(find.value, rep.value);
+            App.toast(n + ' jagah badal diya');
+          }
+        }
+      ]
+    });
+  };
+
+  T.findNext = function (q) {
+    if (!q) { App.toast('Kuch likho dhoondne ke liye'); return; }
+    var sh = App.sheet(), startRef = Engine.refStr(App.sel.c, App.sel.r);
+    var startPos = App.sel.r * 1000 + App.sel.c;
+    var hits = [];
+    for (var ref in sh.cells) {
+      var cell = sh.cells[ref];
+      if (!cell || !cell.raw) continue;
+      if (String(cell.raw).toLowerCase().indexOf(String(q).toLowerCase()) >= 0) {
+        var p = Engine.parseRef(ref); if (!p) continue;
+        hits.push({ r: p.r, c: p.c, pos: p.r * 1000 + p.c });
+      }
+    }
+    if (!hits.length) { App.toast('"' + q + '" kahin nahi mila'); return; }
+    hits.sort(function (a, b) { return a.pos - b.pos; });
+    var next = null;
+    for (var i = 0; i < hits.length; i++) if (hits[i].pos > startPos) { next = hits[i]; break; }
+    if (!next) next = hits[0];
+    App.setSel(next.r, next.c);
+    App.toast('Mil gaya: ' + Engine.refStr(next.c, next.r) + ' (' + hits.length + ' jagah)');
+  };
+
+  T.replaceAll = function (q, rep) {
+    var sh = App.sheet(), n = 0;
+    App.pushUndo();
+    for (var ref in sh.cells) {
+      var cell = sh.cells[ref];
+      if (!cell || !cell.raw) continue;
+      var s = String(cell.raw);
+      var re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      if (re.test(s)) {
+        cell.raw = s.replace(re, rep);
+        delete cell.ast; delete cell.astSrc;
+        n++;
+      }
+    }
+    App.repaint();
+    return n;
+  };
+
+  // ---------------- navigation dialogs ----------------
+  T.gotoDialog = function () {
+    var wrap = App.el('div');
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Cell ya range likho (jaise A1 ya A1:C10)'));
+    var inp = App.el('input'); inp.type = 'text'; inp.value = Engine.refStr(App.sel.c, App.sel.r);
+    f.appendChild(inp); wrap.appendChild(f);
+    App.modal({
+      title: 'Kahaan jaana hai?', body: wrap,
+      buttons: [{
+        label: 'Jao', kind: 'primary', onClick: function () {
+          var m = /^\s*([A-Za-z]{1,3})(\d{1,7})(?::\s*([A-Za-z]{1,3})(\d{1,7}))?\s*$/.exec(inp.value || '');
+          if (!m) { App.toast('A1 jaisa likho'); return false; }
+          var c1 = Engine.colToNum(m[1]), r1 = +m[2];
+          if (m[3]) App.setSel(r1, c1, +m[4], Engine.colToNum(m[3]));
+          else App.setSel(r1, c1);
+        }
+      }]
+    });
+  };
+
+  T.cellMenu = function () {
+    var wrap = App.el('div');
+    var items = [
+      [ICON('edit'), 'Is cell ko badlo', 'Double tap ya F2', function () { App.beginEdit(); }],
+      [ICON('copy'), 'Copy karo', 'Ctrl+C', function () { T.copySelection(); }],
+      [ICON('cut'), 'Cut karo', 'Ctrl+X', function () { T.cutSelection(); }],
+      [ICON('clear'), 'Saaf karo', 'Delete', function () { T.clearSelection(); }],
+      [ICON('sum'), 'Jod nikaalo (SUM)', 'Upar ke number ka total', function () { T.quickSum(); }],
+      [ICON('plus'), 'Upar row jodo', '', function () { T.insertRows(1); }],
+      [ICON('minus'), 'Row delete karo', '', function () { T.deleteRows(1); }],
+      [ICON('plus'), 'Column jodo', '', function () { T.insertCols(1); }],
+      [ICON('minus'), 'Column delete karo', '', function () { T.deleteCols(1); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      var mEl = App.el('span', 'di');
+      if (/^</.test(String(it[0]))) mEl.innerHTML = it[0]; else mEl.textContent = it[0];
+      b.appendChild(mEl);
+      var t = App.el('span');
+      t.appendChild(App.el('b', null, it[1]));
+      if (it[2]) t.appendChild(App.el('small', null, it[2]));
+      b.appendChild(t);
+      b.onclick = function () { App.closeModal(); it[3](); };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Cell: ' + Engine.refStr(App.sel.c, App.sel.r), body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.colMenu = function (c) {
+    var wrap = App.el('div');
+    var items = [
+      [ICON('plus'), 'Baayein naya column jodo', '', function () { T.insertCols(1); }],
+      [ICON('minus'), 'Ye column delete karo', '', function () { T.deleteCols(1); }],
+      [ICON('colWidth'), 'Chaudai badlo', '', function () { T.widthDialog(); }],
+      [ICON('minus'), 'Is column se sort karo', '', function () { T.sortDialog(); }],
+      [ICON('filter'), 'Is column par filter', '', function () { T.filterDialog(); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      var mEl = App.el('span', 'di');
+      if (/^</.test(String(it[0]))) mEl.innerHTML = it[0]; else mEl.textContent = it[0];
+      b.appendChild(mEl);
+      var t = App.el('span'); t.appendChild(App.el('b', null, it[1])); b.appendChild(t);
+      b.onclick = function () { App.closeModal(); it[3](); };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Column ' + Engine.numToCol(c), body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.rowMenu = function (r) {
+    var wrap = App.el('div');
+    var items = [
+      [ICON('plus'), 'Upar nayi row jodo', '', function () { T.insertRows(1); }],
+      [ICON('minus'), 'Ye row delete karo', '', function () { T.deleteRows(1); }],
+      [ICON('rowHeight'), 'Unchai badlo', '', function () { T.heightDialog(); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      var mEl = App.el('span', 'di');
+      if (/^</.test(String(it[0]))) mEl.innerHTML = it[0]; else mEl.textContent = it[0];
+      b.appendChild(mEl);
+      var t = App.el('span'); t.appendChild(App.el('b', null, it[1])); b.appendChild(t);
+      b.onclick = function () { App.closeModal(); it[3](); };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Row ' + r, body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  // ---------------- sheets ----------------
+  T.addSheet = function () {
+    var wrap = App.el('div');
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Nayi sheet ka naam'));
+    var n = 1;
+    while (App.book.sheets['Sheet' + n]) n++;
+    var inp = App.el('input'); inp.type = 'text'; inp.value = 'Sheet' + n;
+    f.appendChild(inp); wrap.appendChild(f);
+    App.modal({
+      title: 'Nayi sheet', body: wrap,
+      buttons: [{
+        label: 'Banao', kind: 'primary', onClick: function () {
+          var name = (inp.value || 'Sheet' + n).trim().slice(0, 24) || ('Sheet' + n);
+          if (App.book.sheets[name]) { App.toast('Ye naam pehle se hai'); return false; }
+          App.pushUndo();
+          App.book.sheets[name] = { name: name, rows: 120, cols: 20, cells: {}, colW: {}, rowH: {}, freezeRow: false, filter: null };
+          App.book.order.push(name);
+          App.book.activeSheet = name;
+          App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+          App.buildGrid(); App.renderSheetTabs(); App.save();
+          App.toast('Sheet "' + name + '" ban gayi');
+        }
+      }]
+    });
+  };
+
+  T.renameSheet = function () {
+    var cur = App.book.activeSheet;
+    var wrap = App.el('div');
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Naya naam'));
+    var inp = App.el('input'); inp.type = 'text'; inp.value = cur;
+    f.appendChild(inp); wrap.appendChild(f);
+    App.modal({
+      title: 'Sheet ka naam badlo', body: wrap,
+      buttons: [{
+        label: 'Badlo', kind: 'primary', onClick: function () {
+          var name = (inp.value || '').trim().slice(0, 24);
+          if (!name) { App.toast('Naam khaali nahi ho sakta'); return false; }
+          if (name !== cur && App.book.sheets[name]) { App.toast('Ye naam pehle se hai'); return false; }
+          App.pushUndo();
+          var sh = App.book.sheets[cur];
+          sh.name = name;
+          delete App.book.sheets[cur];
+          App.book.sheets[name] = sh;
+          App.book.order = App.book.order.map(function (x) { return x === cur ? name : x; });
+          App.book.activeSheet = name;
+          App.renderSheetTabs(); App.save();
+          App.toast('Naam badal gaya: ' + name);
+        }
+      }]
+    });
+  };
+
+  T.deleteSheet = function () {
+    if (App.book.order.length < 2) { App.toast('Aakhri sheet delete nahi kar sakte'); return; }
+    var cur = App.book.activeSheet;
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Poori sheet "' + cur + '" delete ho jayegi. Undo se wapas aa sakti hai.'));
+    App.modal({
+      title: 'Sheet delete karein?', body: wrap,
+      buttons: [
+        { label: 'Nahi', kind: 'ghost' },
+        {
+          label: 'Haan, delete karo', kind: 'danger', onClick: function () {
+            App.pushUndo();
+            delete App.book.sheets[cur];
+            App.book.order = App.book.order.filter(function (x) { return x !== cur; });
+            App.book.activeSheet = App.book.order[0];
+            App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+            App.buildGrid(); App.renderSheetTabs(); App.save();
+            App.toast('Sheet delete ho gayi');
+          }
+        }
+      ]
+    });
+  };
+
+  T.sheetMenu = function () {
+    var wrap = App.el('div');
+    var items = [
+      [ICON('plus'), 'Nayi sheet banao', function () { T.addSheet(); }],
+      [ICON('edit'), 'Naam badlo', function () { T.renameSheet(); }],
+      [ICON('trash'), 'Sheet delete karo', function () { T.deleteSheet(); }],
+      [ICON('freeze'), 'Header freeze on/off', function () { T.toggleFreeze(); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      var mEl = App.el('span', 'di');
+      if (/^</.test(String(it[0]))) mEl.innerHTML = it[0]; else mEl.textContent = it[0];
+      b.appendChild(mEl);
+      var t = App.el('span'); t.appendChild(App.el('b', null, it[1])); b.appendChild(t);
+      b.onclick = function () { App.closeModal(); it[2](); };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Sheet: ' + App.book.activeSheet, body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.freshStart = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Ek nayi khaali sheet ban jayegi. Purani sheet waisi hi rahegi, tabs se mil jayegi.'));
+    App.modal({
+      title: 'Naya kaam shuru karein?', body: wrap,
+      buttons: [
+        { label: 'Nahi', kind: 'ghost' },
+        {
+          label: 'Haan, nayi sheet', kind: 'primary', onClick: function () {
+            App.pushUndo();
+            var n = 1;
+            while (App.book.sheets['Sheet' + n]) n++;
+            var name = 'Sheet' + n;
+            App.book.sheets[name] = { name: name, rows: 120, cols: 20, cells: {}, colW: {}, rowH: {}, freezeRow: false, filter: null };
+            App.book.order.push(name);
+            App.book.activeSheet = name;
+            App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+            App.buildGrid(); App.renderSheetTabs(); App.save();
+            App.toast('Nayi sheet ready');
+          }
+        }
+      ]
+    });
+  };
+
+
+  // ---------------- v1.13.0: recent files + open/new menus + gallery ----------------
+  var RECENT_KEY = 'sheetzyRecent';
+  T.recentList = function () {
+    try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { return []; }
+  };
+  T.addRecent = function (name, kind) {
+    if (!name) return;
+    var l = T.recentList().filter(function (x) { return x.name !== name; });
+    l.unshift({ name: name, kind: kind || 'szy', at: Date.now() });
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(l.slice(0, 5))); } catch (e) { }
+  };
+  function whenText(ts) {
+    var d = Math.round((Date.now() - ts) / 60000);
+    if (d < 1) return 'abhi';
+    if (d < 60) return d + ' min pehle';
+    if (d < 1440) return Math.round(d / 60) + ' ghante pehle';
+    return Math.round(d / 1440) + ' din pehle';
+  }
+
+  T.openMenu = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Kya kholna hai? Har file alag option se khulti hai.'));
+    var list = [
+      ['.szy file', 'Apni Sheetzy file - formula, rang, chart sab wapas', 'szy'],
+      ['Excel (.xlsx)', 'Excel ki file - saari sheet ke saath', 'xlsx'],
+      ['CSV file', 'CSV ya text file - comma wala data', 'csv']
+    ];
+    list.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('open') + '</span><span><b>' + it[0] + '</b><small>' + it[1] + '</small></span>';
+      b.onclick = function () { App.closeModal(); T.pickFile(it[2]); };
+      wrap.appendChild(b);
+    });
+    var rec = T.recentList();
+    wrap.appendChild(App.el('p', 'hint', 'Aakhri 5 file:'));
+    if (!rec.length) {
+      wrap.appendChild(App.el('p', 'hint', 'Abhi koi file nahi kholi.'));
+    } else {
+      rec.forEach(function (r) {
+        var b = App.el('button', 'dbtn');
+        b.innerHTML = '<span class="di">' + ICON('file') + '</span><span><b>' + r.name + '</b><small>' + whenText(r.at) + '</small></span>';
+        b.onclick = function () { App.closeModal(); T.pickFile(r.kind); };
+        wrap.appendChild(b);
+      });
+    }
+    App.modal({ title: 'Kholo', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.pasteNew = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Excel ya kahin se copy kiya hua data yahan paste karo (Tab ya comma se alag):'));
+    var ta = App.el('textarea');
+    ta.style.cssText = 'width:100%;height:140px;padding:8px;border:1px solid #d7e3e0;border-radius:10px;font-family:ui-monospace,monospace;font-size:12.5px';
+    wrap.appendChild(ta);
+    App.modal({
+      title: 'Paste se naya', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sheet banao', kind: 'primary', onclick: function () {
+            var txt = ta.value || '';
+            if (!txt.trim()) { App.toast('Pehle kuch paste karo'); return; }
+            var rows = txt.replace(/\r/g, '').split('\n').map(function (line) {
+              if (line.indexOf('\t') > -1) return line.split('\t');
+              var parsed = T._parseCSV ? T._parseCSV(line) : [[line]];
+              return parsed[0] || [line];
+            });
+            App.closeModal();
+            if (T._loadMatrix) T._loadMatrix('Paste ki sheet', rows); else App.toast('Paste nahi chala');
+          }
+        }
+      ]
+    });
+  };
+
+  T.newMenu = function () {
+    var wrap = App.el('div');
+    var items = [
+      ['Khaali sheet', 'Apna hisaab khud banao', function () { App.closeModal(); T.freshStart(); }],
+      ['Template se', '31 ready sheet - kharche, bill, salary, marksheet...', function () { App.closeModal(); T.templateGallery(); }],
+      ['Paste se', 'Excel ya WhatsApp se copy kiya data chipka do', function () { App.closeModal(); T.pasteNew(); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('plus') + '</span><span><b>' + it[0] + '</b><small>' + it[1] + '</small></span>';
+      b.onclick = it[2];
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Naya kya banana hai?', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.saveAs = function () {
+    var d = new Date();
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var def = 'sheetzy-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'File ka naam kya rakhein?'));
+    var inp = App.el('input');
+    inp.type = 'text';
+    inp.value = String(App.book.name || def);
+    inp.style.cssText = 'width:100%;padding:10px;border:1px solid #d7e3e0;border-radius:10px;font-size:14px';
+    wrap.appendChild(inp);
+    App.modal({
+      title: 'Save as (.szy)', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Save karo', kind: 'primary', onclick: function () {
+            var nm = (inp.value || def).trim() || def;
+            App.book.name = nm;
+            App.closeModal();
+            T.saveSZY();
+          }
+        }
+      ]
+    });
+  };
+
+  T.templateGallery = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Ek tap me poori sheet ready - formula, rang, total sab saath.'));
+    var box = App.el('div');
+    box.style.cssText = 'max-height:58vh;overflow:auto';
+    var keys = Object.keys(window.SAMPLES || {});
+    keys.forEach(function (k) {
+      var s = window.SAMPLES[k];
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('sheet') + '</span><span><b>' + s.name + '</b><small>' + (s.note ? String(s.note).slice(0, 62) : 'Ready sheet') + '</small></span>';
+      b.onclick = function () {
+        App.closeModal();
+        T.loadSample(k);
+        T.addRecent(s.name, 'template');
+      };
+      box.appendChild(b);
+    });
+    wrap.appendChild(box);
+    App.modal({ title: 'Template gallery (' + keys.length + ')', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+
+  // ---------------- v1.14.0: Add-on panel ----------------
+  var ADDON_KEY = 'sheetzyAddons';
+  var ADDONS = [
+    { id: 'gst', name: 'GST calculator', desc: 'Rate chuno, amount do - CGST/SGST/total', fn: function () { addonGST(); } },
+    { id: 'emi', name: 'EMI calculator', desc: 'Udhaar, byaj, mahine - EMI aur kul byaj', fn: function () { addonEMI(); } },
+    { id: 'unit', name: 'Unit converter', desc: 'Kilo-gm, km-m, litre-ml, feet-inch', fn: function () { addonUnit(); } },
+    { id: 'age', name: 'Age / date', desc: 'Do tareekh - saal, mahine, din', fn: function () { addonAge(); } },
+    { id: 'text', name: 'Text tools', desc: 'TRIM, Proper, bada-chhota, split', fn: function () { addonText(); } },
+    { id: 'random', name: 'Random data', desc: 'Naam, number, tareekh - test data', fn: function () { addonRandom(); } },
+    { id: 'dup', name: 'Duplicate dhoondo', desc: 'Chune hue cell me duplicate laal', fn: function () { addonDup(); } },
+    { id: 'chart', name: 'Chart maker', desc: 'Chuno aur ek tap me chart', fn: function () { App.closeModal(); Tools.chartDialog(); } },
+    { id: 'qr', name: 'QR code', desc: 'Text se QR (jaldi aa raha hai)', fn: function () { addonSoon('QR code'); } },
+    { id: 'currency', name: 'Currency converter', desc: 'Internet chahiye - rate live aayega', fn: function () { addonSoon('Currency converter', 'Iske liye internet chahiye - app offline chalta hai, isliye abhi band hai.'); } },
+    { id: 'ocr', name: 'Photo se table (OCR)', desc: 'Photo se text nikaal ke cells me', fn: function () { addonSoon('Photo se table', 'OCR ke liye internet chahiye - abhi band hai.'); } },
+    { id: 'ai', name: 'AI madad', desc: 'Formula ya data samjho (key chahiye)', fn: function () { addonSoon('AI madad', 'AI add-on ke liye internet + key chahiye. Structure ready hai - key daalte hi chalu ho jayega.'); } }
+  ];
+  function addonState() {
+    try { return JSON.parse(localStorage.getItem(ADDON_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function addonOn(id) { var st = addonState(); return st[id] !== false; }
+  function addonSoon(name, msg) {
+    App.modal({ title: name, body: App.el('p', 'hint', msg || (name + ' abhi ban raha hai - agli update me aa jayega.')), buttons: [{ label: 'Theek hai', kind: 'ghost' }] });
+  }
+  function numField(label, val) {
+    var w = App.el('div');
+    w.appendChild(App.el('label', 'hint', label));
+    var i = App.el('input');
+    i.type = 'number'; i.value = val;
+    i.style.cssText = 'width:100%;padding:8px;border:1px solid #d7e3e0;border-radius:9px;font-size:14px;margin-bottom:8px';
+    w.appendChild(i);
+    return { wrap: w, input: i };
+  }
+  function addonInsert(rows) {
+    App.pushUndo();
+    var s = App.sel;
+    rows.forEach(function (row, ri) {
+      row.forEach(function (v, ci) {
+        var r = s.r + ri, c = s.c + ci;
+        var cell = App.ensureCell(r, c);
+        cell.raw = String(v);
+        cell.style = cell.style || {};
+      });
+    });
+    App.rebuild(); App.save();
+    App.toast('Sheet me daal diya');
+  }
+  function addonGST() {
+    var rate = numField('GST rate (%)', 18), amt = numField('Rakam (₹)', 1000);
+    var wrap = App.el('div'); wrap.appendChild(rate.wrap); wrap.appendChild(amt.wrap);
+    App.modal({
+      title: 'GST calculator', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sheet me daalo', kind: 'primary', onclick: function () {
+            var a = parseFloat(amt.input.value) || 0, r = (parseFloat(rate.input.value) || 0) / 100;
+            var gst = Math.round(a * r * 100) / 100;
+            App.closeModal();
+            addonInsert([['Rakam', a], ['GST rate', (r * 100) + '%'], ['CGST', gst / 2], ['SGST', gst / 2], ['Kul', a + gst]]);
+          }
+        }
+      ]
+    });
+  }
+  function addonEMI() {
+    var p1 = numField('Udhaar (₹)', 100000), p2 = numField('Saalana byaj (%)', 11), p3 = numField('Mahine', 24);
+    var wrap = App.el('div'); [p1, p2, p3].forEach(function (f) { wrap.appendChild(f.wrap); });
+    App.modal({
+      title: 'EMI calculator', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sheet me daalo', kind: 'primary', onclick: function () {
+            var P = parseFloat(p1.input.value) || 0, R = (parseFloat(p2.input.value) || 0) / 1200, N = parseFloat(p3.input.value) || 1;
+            var emi = R ? (P * R * Math.pow(1 + R, N)) / (Math.pow(1 + R, N) - 1) : P / N;
+            App.closeModal();
+            addonInsert([['Udhaar', P], ['Byaj %', R * 1200], ['Mahine', N], ['EMI', Math.round(emi * 100) / 100], ['Kul', Math.round(emi * N * 100) / 100], ['Kul byaj', Math.round((emi * N - P) * 100) / 100]]);
+          }
+        }
+      ]
+    });
+  }
+  function addonUnit() {
+    var pairs = { 'kg → g': 1000, 'g → kg': 1 / 1000, 'km → m': 1000, 'm → km': 1 / 1000, 'litre → ml': 1000, 'ml → litre': 1 / 1000, 'feet → inch': 12, 'inch → feet': 1 / 12, 'km → mile': 0.621371, 'mile → km': 1.60934 };
+    var f = numField('Value', 1);
+    var sel = App.el('select');
+    sel.style.cssText = 'width:100%;padding:8px;border:1px solid #d7e3e0;border-radius:9px;margin-bottom:8px';
+    Object.keys(pairs).forEach(function (k) { var o = App.el('option'); o.value = k; o.textContent = k; sel.appendChild(o); });
+    var wrap = App.el('div'); wrap.appendChild(f.wrap); wrap.appendChild(sel);
+    App.modal({
+      title: 'Unit converter', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sheet me daalo', kind: 'primary', onclick: function () {
+            var v = parseFloat(f.input.value) || 0, k = sel.value;
+            var out = Math.round(v * pairs[k] * 100000) / 100000;
+            App.closeModal();
+            addonInsert([[k, v + ' → ' + out], ['Result', out]]);
+          }
+        }
+      ]
+    });
+  }
+  function addonAge() {
+    var d1 = numField('Pehli tareekh (dd/mm/yyyy)', '01/01/2000'), d2 = numField('Doosri tareekh (dd/mm/yyyy)', '29/12/2026');
+    var wrap = App.el('div'); wrap.appendChild(d1.wrap); wrap.appendChild(d2.wrap);
+    App.modal({
+      title: 'Age / date calculator', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Sheet me daalo', kind: 'primary', onclick: function () {
+            var a = parseDMY(d1.input.value), b = parseDMY(d2.input.value);
+            if (!a || !b) { App.toast('Tareekh dd/mm/yyyy me likho'); return; }
+            if (b < a) { var t = a; a = b; b = t; }
+            var y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+            if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+            if (m < 0) { y--; m += 12; }
+            App.closeModal();
+            addonInsert([['Se', fmtDMY(a)], ['Tak', fmtDMY(b)], ['Saal', y], ['Mahine', m], ['Din', d]]);
+          }
+        }
+      ]
+    });
+  }
+  function parseDMY(txt) {
+    var m = String(txt || '').match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+    if (!m) return null;
+    var y = +m[3]; if (y < 100) y += 2000;
+    return new Date(y, +m[2] - 1, +m[1]);
+  }
+  function fmtDMY(d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+  function addonText() {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Chune hue cell par ye lagega:'));
+    var ops = [['trim', 'Extra space hatao'], ['proper', 'Pehla akshar bada'], ['upper', 'SAB BADA'], ['lower', 'sab chhota'], ['split', 'Naam ko do column me todo']];
+    ops.forEach(function (o) {
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('edit') + '</span><span><b>' + o[1] + '</b><small>' + o[0] + '</small></span>';
+      b.onclick = function () {
+        App.closeModal(); App.pushUndo();
+        var rng = App.range();
+        for (var r = rng.r1; r <= rng.r2; r++) for (var c = rng.c1; c <= rng.c2; c++) {
+          var cell = App.getCell(r, c); if (!cell || cell.raw == null) continue;
+          var v = String(cell.raw);
+          if (o[0] === 'trim') cell.raw = v.replace(/\s+/g, ' ').trim();
+          else if (o[0] === 'proper') cell.raw = v.toLowerCase().replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+          else if (o[0] === 'upper') cell.raw = v.toUpperCase();
+          else if (o[0] === 'lower') cell.raw = v.toLowerCase();
+          else if (o[0] === 'split') {
+            var parts = v.split(/\s+/);
+            cell.raw = parts[0] || '';
+            var nc = App.ensureCell(r, c + 1); nc.raw = parts.slice(1).join(' '); nc.style = nc.style || {};
+          }
+        }
+        App.rebuild(); App.save(); App.toast('Text badal diya');
+      };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Text tools', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  }
+  function addonRandom() {
+    var n = numField('Kitne cell bharne hain', 10);
+    var kinds = ['Naam', 'Number (1-100)', 'Tareekh'];
+    var sel = App.el('select');
+    sel.style.cssText = 'width:100%;padding:8px;border:1px solid #d7e3e0;border-radius:9px;margin-bottom:8px';
+    kinds.forEach(function (k) { var o = App.el('option'); o.value = k; o.textContent = k; sel.appendChild(o); });
+    var wrap = App.el('div'); wrap.appendChild(n.wrap); wrap.appendChild(sel);
+    App.modal({
+      title: 'Random data', body: wrap, buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Bharo', kind: 'primary', onclick: function () {
+            var cnt = Math.max(1, Math.min(500, parseInt(n.input.value, 10) || 10));
+            var names = ['Gopal', 'Sita', 'Ramesh', 'Kavita', 'Mohan', 'Sunita', 'Rafiq', 'Meena', 'Arjun', 'Pooja'];
+            var rows = [];
+            for (var i = 0; i < cnt; i++) {
+              if (sel.value === 'Naam') rows.push([names[Math.floor(Math.random() * names.length)]]);
+              else if (sel.value === 'Number (1-100)') rows.push([Math.floor(Math.random() * 100) + 1]);
+              else rows.push([fmtDMY(new Date(2026, 0, 1 + Math.floor(Math.random() * 365)))]);
+            }
+            App.closeModal(); addonInsert(rows);
+          }
+        }
+      ]
+    });
+  }
+  function addonDup() {
+    var rng = App.range();
+    var seen = {}, dups = 0;
+    App.pushUndo();
+    for (var r = rng.r1; r <= rng.r2; r++) for (var c = rng.c1; c <= rng.c2; c++) {
+      var cell = App.getCell(r, c);
+      if (!cell || cell.raw == null || cell.raw === '') continue;
+      var k = String(cell.raw).trim().toLowerCase();
+      if (seen[k]) { var st = App.ensureStyle(r, c); st.bg = '#fee2e2'; dups++; }
+      else seen[k] = true;
+    }
+    App.rebuild(); App.save();
+    App.toast(dups ? dups + ' duplicate mile - laal kar diye' : 'Koi duplicate nahi mila');
+  }
+  T.addonPanel = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Add-on chalu/band karo aur kaam karo. Sab kuch device par hi chalta hai.'));
+    var box = App.el('div');
+    box.style.cssText = 'max-height:56vh;overflow:auto';
+    ADDONS.forEach(function (a) {
+      var row = App.el('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eef4f2';
+      var b = App.el('button', 'dbtn');
+      b.style.flex = '1';
+      b.innerHTML = '<span class="di">' + ICON('palette') + '</span><span><b>' + a.name + '</b><small>' + a.desc + '</small></span>';
+      b.onclick = function () { if (!addonOn(a.id)) { App.toast('Ye add-on band hai - pehle on karo'); return; } App.closeModal(); a.fn(); };
+      var sw = App.el('button', 'chip', addonOn(a.id) ? 'On' : 'Off');
+      sw.onclick = function () {
+        var st = addonState(); st[a.id] = !addonOn(a.id);
+        try { localStorage.setItem(ADDON_KEY, JSON.stringify(st)); } catch (e) { }
+        sw.textContent = addonOn(a.id) ? 'On' : 'Off';
+        App.toast(a.name + (addonOn(a.id) ? ' chalu' : ' band'));
+      };
+      row.appendChild(b); row.appendChild(sw);
+      box.appendChild(row);
+    });
+    wrap.appendChild(box);
+    App.modal({ title: 'Add-on (' + ADDONS.length + ')', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+
+  // ---------------- v1.16.0: rows / columns / sheets ----------------
+  function eachRowSelected(fn) {
+    var rg = App.range();
+    for (var r = rg.r1; r <= rg.r2; r++) fn(r);
+  }
+  function eachColSelected(fn) {
+    var rg = App.range();
+    for (var c = rg.c1; c <= rg.c2; c++) fn(c);
+  }
+  T.hideRows = function (hide) {
+    var sh = App.sheet(); sh.hiddenRows = sh.hiddenRows || {};
+    App.pushUndo();
+    eachRowSelected(function (r) { if (hide) sh.hiddenRows[r] = 1; else delete sh.hiddenRows[r]; });
+    App.buildGrid(); App.save();
+    App.toast(hide ? 'Row chhupa di' : 'Row wapas dikha di');
+  };
+  T.hideCols = function (hide) {
+    var sh = App.sheet(); sh.hiddenCols = sh.hiddenCols || {};
+    App.pushUndo();
+    eachColSelected(function (c) { if (hide) sh.hiddenCols[c] = 1; else delete sh.hiddenCols[c]; });
+    App.buildGrid(); App.save();
+    App.toast(hide ? 'Column chhupa diya' : 'Column wapas dikha diya');
+  };
+  T.unhideAll = function () {
+    var sh = App.sheet();
+    App.pushUndo();
+    sh.hiddenRows = {}; sh.hiddenCols = {};
+    App.buildGrid(); App.save();
+    App.toast('Sab row aur column wapas');
+  };
+  T.autoFitCols = function () {
+    var sh = App.sheet(), rg = App.range();
+    App.pushUndo();
+    for (var c = rg.c1; c <= rg.c2; c++) {
+      var maxLen = 6;
+      for (var r = 1; r <= Math.min(sh.rows, 200); r++) {
+        var t = App.displayText(r, c);
+        if (t) maxLen = Math.max(maxLen, String(t).length);
+      }
+      sh.colW[c] = Math.min(320, Math.max(56, maxLen * 8 + 18));
+    }
+    App.buildGrid(); App.save();
+    App.toast('Column chaudai text ke hisaab se set kar di');
+  };
+  T.setColWidth = function (px) {
+    var sh = App.sheet();
+    App.pushUndo();
+    eachColSelected(function (c) { sh.colW[c] = px; });
+    App.buildGrid(); App.save();
+    App.toast('Chaudai ' + px + 'px');
+  };
+  T.toggleFreezeRow = function () {
+    var sh = App.sheet();
+    App.pushUndo();
+    sh.freezeRow = !sh.freezeRow;
+    App.buildGrid(); App.save();
+    App.toast(sh.freezeRow ? 'Pehli row fix ho gayi' : 'Row fix hata di');
+  };
+  T.toggleFreezeCol = function () {
+    var sh = App.sheet();
+    App.pushUndo();
+    sh.freezeCol = !sh.freezeCol;
+    App.buildGrid(); App.save();
+    App.toast(sh.freezeCol ? 'Pehla column fix ho gaya' : 'Column fix hata diya');
+  };
+  T.copySheet = function () {
+    var sh = App.sheet(), name = sh.name + ' copy', i = 2;
+    while (App.book.sheets[name]) { name = sh.name + ' copy ' + i; i++; }
+    App.pushUndo();
+    var copy = JSON.parse(JSON.stringify(sh));
+    copy.name = name;
+    App.book.sheets[name] = copy;
+    var idx = App.book.order.indexOf(sh.name);
+    App.book.order.splice(idx + 1, 0, name);
+    App.book.activeSheet = name;
+    App.buildGrid(); App.renderSheetTabs(); App.save();
+    App.toast('"' + name + '" ban gayi');
+  };
+  T.moveSheet = function (dir) {
+    var name = App.book.activeSheet, i = App.book.order.indexOf(name), j = i + dir;
+    if (j < 0 || j >= App.book.order.length) { App.toast('Aur aage-peeche nahi ja sakta'); return; }
+    App.pushUndo();
+    App.book.order.splice(i, 1);
+    App.book.order.splice(j, 0, name);
+    App.renderSheetTabs(); App.save();
+    App.toast('Sheet ' + (dir < 0 ? 'peeche' : 'aage') + ' khisak gayi');
+  };
+  T.hideSheet = function () {
+    if (App.book.order.length < 2) { App.toast('Aakhri sheet chhupa nahi sakte'); return; }
+    var name = App.book.activeSheet;
+    App.book.hiddenSheets = App.book.hiddenSheets || {};
+    App.book.hiddenSheets[name] = 1;
+    var next = App.book.order.filter(function (n) { return !App.book.hiddenSheets[n]; })[0];
+    App.book.activeSheet = next;
+    App.renderSheetTabs(); App.buildGrid(); App.save();
+    App.toast('Sheet chhupa di - "Sheet dikhao" se wapas');
+  };
+  T.showSheets = function () {
+    App.book.hiddenSheets = {};
+    App.renderSheetTabs(); App.save();
+    App.toast('Saari sheet wapas');
+  };
+  T.tabColor = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Sheet ke tab ka rang chuno:'));
+    var grid = App.el('div', 'swatch-grid');
+    ['#0f766e', '#2563eb', '#7c3aed', '#dc2626', '#ea580c', '#16a34a', '#0891b2', '#64748b'].forEach(function (col) {
+      var b = App.el('button', 'swatch');
+      b.style.background = col;
+      b.onclick = function () {
+        App.pushUndo();
+        App.sheet().tabColor = col;
+        App.renderSheetTabs(); App.save(); App.closeModal();
+        App.toast('Tab ka rang lag gaya');
+      };
+      grid.appendChild(b);
+    });
+    wrap.appendChild(grid);
+    var clear = App.el('button', 'btn ghost', 'Rang hatao');
+    clear.style.marginTop = '10px';
+    clear.onclick = function () {
+      App.pushUndo();
+      App.sheet().tabColor = null;
+      App.renderSheetTabs(); App.save(); App.closeModal();
+    };
+    wrap.appendChild(clear);
+    App.modal({ title: 'Sheet tab ka rang', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+  T.toggleProtect = function () {
+    var sh = App.sheet();
+    sh.protect = !sh.protect;
+    App.renderSheetTabs(); App.save();
+    App.toast(sh.protect ? 'Sheet lock ho gayi - galti se badlegi nahi' : 'Lock khul gaya');
+  };
+  T.pageSetup = function () {
+    var sh = App.sheet();
+    sh.page = sh.page || { orientation: 'portrait', fit: true };
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Print / PDF ka setup:'));
+    var row = App.el('div', 'chip-row');
+    [['portrait', 'Khada (portrait)'], ['landscape', 'Aada (landscape)']].forEach(function (o) {
+      var b = App.el('button', 'chip' + (sh.page.orientation === o[0] ? ' on' : ''), o[1]);
+      b.onclick = function () {
+        sh.page.orientation = o[0];
+        App.save(); App.closeModal();
+        App.toast('Print: ' + o[1]);
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    var fit = App.el('button', 'chip' + (sh.page.fit ? ' on' : ''), 'Ek page me fit karo');
+    fit.style.marginTop = '10px';
+    fit.onclick = function () {
+      sh.page.fit = !sh.page.fit;
+      App.save(); App.closeModal();
+      App.toast(sh.page.fit ? 'Ek page me fit' : 'Normal size print');
+    };
+    wrap.appendChild(fit);
+    App.modal({ title: 'Page setup', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+  T.rowColDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Row aur column ke kaam (chune hue hisse par lagenge):'));
+    var items = [
+      ['Row chhupao', function () { T.hideRows(true); }],
+      ['Row dikhao', function () { T.hideRows(false); }],
+      ['Column chhupao', function () { T.hideCols(true); }],
+      ['Column dikhao', function () { T.hideCols(false); }],
+      ['Sab wapas dikhao', function () { T.unhideAll(); }],
+      ['Column auto-fit', function () { T.autoFitCols(); }],
+      ['Chaudai 120px', function () { T.setColWidth(120); }],
+      ['Chaudai 180px', function () { T.setColWidth(180); }],
+      ['Pehli row fix', function () { T.toggleFreezeRow(); }],
+      ['Pehla column fix', function () { T.toggleFreezeCol(); }]
+    ];
+    var row = App.el('div', 'chip-row');
+    items.forEach(function (it) {
+      var b = App.el('button', 'chip', it[0]);
+      b.onclick = function () { App.closeModal(); it[1](); };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Row / Column', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+
+  // ---------------- v1.18.0: data tools ----------------
+  T.textToColumns = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Chune hue column ka text alag-alag column me todo (jaise "Gopal Patel" -> Gopal | Patel).'));
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Kis cheez se todo?'));
+    var sel = App.el('select');
+    [['space', 'Space'], ['comma', 'Comma (,)'], ['tab', 'Tab'], ['dash', 'Dash (-)'], ['semicolon', 'Semicolon (;)']].forEach(function (o) {
+      var op = App.el('option', null, o[1]); op.value = o[0]; sel.appendChild(op);
+    });
+    f.appendChild(sel); wrap.appendChild(f);
+    App.modal({
+      title: 'Text to columns', body: wrap,
+      buttons: [
+        { label: 'Band karo', kind: 'ghost' },
+        {
+          label: 'Todo', kind: 'primary', onClick: function () {
+            var sepMap = { space: /\s+/, comma: /\s*,\s*/, tab: /\t/, dash: /\s*-\s*/, semicolon: /\s*;\s*/ };
+            var re = sepMap[sel.value] || /\s+/;
+            var rg = App.range();
+            App.pushUndo();
+            var count = 0;
+            for (var r = rg.r1; r <= rg.r2; r++) {
+              var cell = App.getCell(r, rg.c1);
+              if (!cell || cell.raw == null) continue;
+              var raw = String(cell.raw);
+              if (raw.charAt(0) === '=') continue;
+              var parts = raw.split(re);
+              if (parts.length < 2) continue;
+              App.setRaw(r, rg.c1, parts[0]);
+              for (var k = 1; k < parts.length; k++) {
+                var nc = App.ensureCell(r, rg.c1 + k);
+                nc.raw = parts[k];
+                nc.style = nc.style || {};
+              }
+              count++;
+            }
+            App.closeModal();
+            App.rebuild();
+            App.toast(count ? count + ' row tod di' : 'Todne ke liye kuch nahi mila');
+          }
+        }
+      ]
+    });
+  };
+
+  T.pasteSpecial = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Copy kiya hua data kaise chipke? (Pehle copy karo, phir yahan se chuno)'));
+    var items = [
+      ['Sirf value', 'Formula ki jagah uska result', 'values'],
+      ['Sirf format', 'Rang, border, font - data nahi', 'formats'],
+      ['Ulta (transpose)', 'Row ko column, column ko row', 'transpose']
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('copy') + '</span><span><b>' + it[0] + '</b><small>' + it[1] + '</small></span>';
+      b.onclick = function () { App.closeModal(); doPasteSpecial(it[2]); };
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Paste special', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+  function doPasteSpecial(mode) {
+    var clip = App.clip;
+    if (!clip || !clip.matrix) { App.toast('Pehle koi hissa copy karo (Ctrl+C)'); return; }
+    var s = App.sel;
+    App.pushUndo();
+    if (mode === 'formats') {
+      var srcRg = clip.range;
+      for (var r = s.r; r < s.r + (srcRg.r2 - srcRg.r1 + 1); r++) {
+        for (var c = s.c; c < s.c + (srcRg.c2 - srcRg.c1 + 1); c++) {
+          var srcStyle = App.styleOf(srcRg.r1 + (r - s.r), srcRg.c1 + (c - s.c));
+          var dst = App.ensureStyle(r, c);
+          Object.keys(dst).forEach(function (k) { delete dst[k]; });
+          Object.keys(srcStyle || {}).forEach(function (k) { dst[k] = srcStyle[k]; });
+        }
+      }
+      App.rebuild(); App.toast('Sirf format chipka diya');
+      return;
+    }
+    var mat = clip.matrix;
+    if (mode === 'transpose') {
+      var tr = [];
+      for (var c2 = 0; c2 < mat[0].length; c2++) {
+        var rowv = [];
+        for (var r2 = 0; r2 < mat.length; r2++) rowv.push(mat[r2][c2]);
+        tr.push(rowv);
+      }
+      mat = tr;
+    }
+    for (var i = 0; i < mat.length; i++) {
+      for (var j = 0; j < mat[i].length; j++) {
+        var val = mat[i][j];
+        if (mode === 'values') {
+          var src = App.getCell(clip.range.r1 + (mode === 'transpose' ? j : i), clip.range.c1 + (mode === 'transpose' ? i : j));
+          var res = src ? App.valueOf(clip.range.r1 + (mode === 'transpose' ? j : i), clip.range.c1 + (mode === 'transpose' ? i : j)) : null;
+          val = res && res.kind !== 'blank' ? String(res.v == null ? '' : res.v) : '';
+        }
+        if (val === '' || val == null) continue;
+        App.setRaw(s.r + i, s.c + j, String(val));
+      }
+    }
+    App.rebuild(); App.toast(mode === 'values' ? 'Sirf value chipkai' : 'Ulta chipka diya (transpose)');
+  }
+
+  T.formatPainter = function () {
+    var st = JSON.parse(JSON.stringify(App.styleOf(App.sel.r, App.sel.c) || {}));
+    App.paintBrush = st;
+    App.toast('Format uthaya - ab jis cell par tap karo, wahi format lagega', 3000);
+    var body = App.$('#gridBody');
+    function onTap(e) {
+      var td = e.target && e.target.closest ? e.target.closest('td[data-r]') : null;
+      if (!td) return;
+      var r = +td.dataset.r, c = +td.dataset.c;
+      App.pushUndo();
+      var dst = App.ensureStyle(r, c);
+      Object.keys(dst).forEach(function (k) { delete dst[k]; });
+      Object.keys(App.paintBrush || {}).forEach(function (k) { dst[k] = App.paintBrush[k]; });
+      App.rebuild(); App.save();
+      App.toast('Format lag gaya');
+      App.paintBrush = null;
+      body.removeEventListener('pointerdown', onTap, true);
+    }
+    body.addEventListener('pointerdown', onTap, true);
+  };
+
+  T.dataTools = function () {
+    var wrap = App.el('div');
+    var items = [
+      ['Go To (cell par jao)', 'A1 ya B20 jaisa address daal ke wahan jao', function () { App.closeModal(); T.gotoDialog(); }],
+      ['Text to columns', 'Ek column ka text do-tin column me todo', function () { App.closeModal(); T.textToColumns(); }],
+      ['Paste special', 'Sirf value / sirf format / ulta', function () { App.closeModal(); T.pasteSpecial(); }],
+      ['Format painter', 'Ek cell ka format doosre par copy karo', function () { App.closeModal(); T.formatPainter(); }],
+      ['Duplicate hatao', 'Chune hue hisse me duplicate rows hatao', function () { App.closeModal(); T.removeDuplicates(); }]
+    ];
+    items.forEach(function (it) {
+      var b = App.el('button', 'dbtn');
+      b.innerHTML = '<span class="di">' + ICON('list') + '</span><span><b>' + it[0] + '</b><small>' + it[1] + '</small></span>';
+      b.onclick = it[2];
+      wrap.appendChild(b);
+    });
+    App.modal({ title: 'Data tools', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  // ---------------- samples ----------------
+  T.loadSample = function (key) {
+    var s = window.SAMPLES[key];
+    if (!s) return;
+    App.pushUndo();
+    var name = s.name, i = 2;
+    while (App.book.sheets[name]) { name = s.name + ' ' + i; i++; }
+    var sh = { name: name, rows: s.rows || 60, cols: s.cols || 8, cells: {}, colW: {}, rowH: {}, freezeRow: false, filter: null };
+    (s.cells || []).forEach(function (row, ri) {
+      row.forEach(function (val, ci) {
+        if (val === '' || val === null || val === undefined) return;
+        sh.cells[Engine.refStr(ci + 1, ri + 1)] = { raw: String(val), style: {} };
+      });
+    });
+    (s.styles || []).forEach(function (rule) {
+      var r1 = rule.r, c1 = rule.c, r2 = rule.to.r, c2 = rule.to.c;
+      for (var r = r1; r <= r2; r++) for (var c = c1; c <= c2; c++) {
+        var ref = Engine.refStr(c, r);
+        if (!sh.cells[ref]) sh.cells[ref] = { raw: '', style: {} };
+        Object.keys(rule.style).forEach(function (k) { sh.cells[ref].style[k] = rule.style[k]; });
+      }
+    });
+    Object.keys(s.widths || {}).forEach(function (c) { sh.colW[+c] = s.widths[c]; });
+    sh.freezeRow = true;
+    App.book.sheets[name] = sh;
+    App.book.order.push(name);
+    App.book.activeSheet = name;
+    App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+    App.buildGrid(); App.renderSheetTabs(); App.save();
+    App.toast('"' + name + '" taiyar hai - kuch bhi badal ke dekho');
+    if (s.note) setTimeout(function () { App.toast(s.note, 6000); }, 1600);
+  };
+
+  T.fillRight = function () {
+    var rg = App.range();
+    if (rg.c2 <= rg.c1) { App.toast('Pehle 2 ya zyada column chuno (baayein wala bharna hai)'); return; }
+    App.pushUndo();
+    for (var r = rg.r1; r <= rg.r2; r++) {
+      var src = App.getCell(r, rg.c1);
+      var srcRaw = src ? src.raw : '';
+      var srcStyle = JSON.parse(JSON.stringify((src && src.style) || {}));
+      for (var c = rg.c1 + 1; c <= rg.c2; c++) {
+        var val = srcRaw;
+        if (typeof val === 'string' && val.charAt(0) === '=') val = shiftFormula(val, 0, c - rg.c1);
+        App.setRaw(r, c, val);
+        var st = App.ensureStyle(r, c);
+        Object.keys(st).forEach(function (kk) { delete st[kk]; });
+        Object.keys(srcStyle).forEach(function (kk) { st[kk] = srcStyle[kk]; });
+      }
+    }
+    App.repaint();
+    App.toast('Daayein bhar diya');
+  };
+
+  T.insertToday = function () {
+    var serial = Engine.dateSerial(new Date());
+    App.pushUndo();
+    App.setRaw(App.sel.r, App.sel.c, String(serial));
+    App.ensureStyle(App.sel.r, App.sel.c).fmt = 'date';
+    App.repaint();
+    App.toast('Aaj ki tareekh daal di');
+  };
+
+  // ---------------- help ----------------
+  // ---------------- font / border / indent / rotate / custom format ----------------
+  T.fontDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Akshar ka type chuno:'));
+    var row = App.el('div', 'chip-row');
+    var FONTS = [
+      ['', 'Default'],
+      ["'Noto Sans', Arial, sans-serif", 'Simple'],
+      ["'Segoe UI', Roboto, Arial, sans-serif", 'Segoe'],
+      ["'Helvetica Neue', Helvetica, Arial, sans-serif", 'Helvetica'],
+      ['Verdana, Geneva, sans-serif', 'Verdana'],
+      ['Tahoma, Verdana, sans-serif', 'Tahoma'],
+      ["'Trebuchet MS', Tahoma, sans-serif", 'Trebuchet'],
+      ["'Arial Black', Gadget, sans-serif", 'Mota'],
+      ["'Times New Roman', Times, serif", 'Times'],
+      ["Georgia, 'Times New Roman', serif", 'Georgia'],
+      ["Garamond, Georgia, serif", 'Garamond'],
+      ["'Palatino Linotype', 'Book Antiqua', Palatino, serif", 'Palatino'],
+      ["'Courier New', Courier, monospace", 'Courier'],
+      ['ui-monospace, Menlo, Consolas, monospace', 'Typewriter'],
+      ["Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif", 'Impact'],
+      ["'Comic Sans MS', 'Comic Sans', cursive", 'Handwriting'],
+      ["'Brush Script MT', cursive", 'Cursive'],
+      ["'Noto Sans Devanagari', 'Nirmala UI', sans-serif", 'Devanagari'],
+      ["'Nirmala UI', 'Noto Sans Devanagari', sans-serif", 'Nirmala'],
+      ["Mangal, 'Noto Sans Devanagari', serif", 'Mangal'],
+      ["'Noto Serif Devanagari', 'Kohinoor Devanagari', serif", 'Devanagari Serif'],
+      ["'Kohinoor Devanagari', 'Noto Sans Devanagari', sans-serif", 'Kohinoor'],
+      ["system-ui, -apple-system, 'Segoe UI', sans-serif", 'System']
+    ];
+    FONTS.forEach(function (f) {
+      var b = App.el('button', 'chip', f[1]);
+      b.style.fontFamily = f[0] || '';
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, c) {
+          var st = App.ensureStyle(r, c);
+          if (f[0]) st.ff = f[0]; else delete st.ff;
+        });
+        App.paintAll(); App.save(); App.closeModal();
+        App.toast('Font lag gaya: ' + f[1]);
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Font badlo', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.valignDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Cell ke andar text upar, beech ya neeche?'));
+    var row = App.el('div', 'chip-row');
+    [['top', 'Upar'], ['middle', 'Beech'], ['bottom', 'Neeche']].forEach(function (o) {
+      var b = App.el('button', 'chip', o[1]);
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, c) { App.ensureStyle(r, c).va = o[0]; });
+        App.paintAll(); App.save(); App.closeModal();
+        App.toast('Vertical align: ' + o[1]);
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Vertical align', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.negativeDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Minus wali value kaise dikhe?'));
+    var row = App.el('div', 'chip-row');
+    [['', 'Normal (-500)'], ['red', 'Laal rang'], ['bracket', 'Bracket (500)']].forEach(function (o) {
+      var b = App.el('button', 'chip', o[1]);
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, c) {
+          var st = App.ensureStyle(r, c);
+          if (o[0]) st.neg = o[0]; else delete st.neg;
+        });
+        App.paintAll(); App.save(); App.closeModal();
+        App.toast('Negative: ' + o[1]);
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Negative number', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.borderDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Border ka style chuno:'));
+    var row = App.el('div', 'chip-row');
+    [['all', 'Patla'], ['medium', 'Mota'], ['dashed', 'Dashed'], ['dotted', 'Dotted'], ['double', 'Double'], ['none', 'Hatao']].forEach(function (b2) {
+      var b = App.el('button', 'chip', b2[1]);
+      b.onclick = function () { T.applyBorder(b2[0]); };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    wrap.appendChild(App.el('p', 'hint', 'Border ka rang:'));
+    var crow = App.el('div', 'chip-row');
+    [['#0f766e', 'Teal'], ['#334155', 'Slate'], ['#b91c1c', 'Lal'], ['#d97706', 'Peela'], ['#1d4ed8', 'Neela']].forEach(function (c) {
+      var b = App.el('button', 'chip', c[1]);
+      b.style.borderColor = c[0];
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, cc) {
+          var st = App.ensureStyle(r, cc);
+          st.bdc = c[0];
+          if (!st.bd) st.bd = 'all';
+        });
+        App.paintAll(); App.save(); App.closeModal();
+        App.toast('Border ka rang lag gaya');
+      };
+      crow.appendChild(b);
+    });
+    wrap.appendChild(crow);
+    App.modal({ title: 'Border', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.applyBorder = function (kind) {
+    App.pushUndo();
+    eachSelected(function (r, c) {
+      var st = App.ensureStyle(r, c);
+      if (kind === 'none') { delete st.bd; delete st.bdc; }
+      else st.bd = kind;
+    });
+    App.paintAll(); App.save(); App.closeModal();
+    App.toast(kind === 'none' ? 'Border hata diya' : 'Border lag gaya');
+  };
+
+  T.indentStep = function (d) {
+    App.pushUndo();
+    var cur = App.styleOf(App.sel.r, App.sel.c).indent || 0;
+    var next = Math.max(0, Math.min(5, cur + d));
+    eachSelected(function (r, c) {
+      var st = App.ensureStyle(r, c);
+      if (next) st.indent = next; else delete st.indent;
+    });
+    App.paintAll(); App.save();
+    App.toast('Indent: ' + next);
+  };
+
+  T.rotateDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Text ko kitna ghumana hai?'));
+    var row = App.el('div', 'chip-row');
+    [0, 45, 90, -45, -90].forEach(function (deg) {
+      var b = App.el('button', 'chip', deg === 0 ? 'Seedha (0°)' : deg + '°');
+      b.onclick = function () {
+        App.pushUndo();
+        eachSelected(function (r, c) {
+          var st = App.ensureStyle(r, c);
+          if (deg) st.rot = deg; else delete st.rot;
+        });
+        App.paintAll(); App.save(); App.closeModal();
+        App.toast(deg ? 'Text ' + deg + '° ghuma diya' : 'Text seedha');
+      };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({ title: 'Text ghumaо', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  T.customFormatDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Format pattern likho: 0, 0.00, #,##0, "#,##0.00", 0%, "₹"#,##0.00'));
+    var f = App.el('div', 'field');
+    f.appendChild(App.el('label', null, 'Pattern'));
+    var inp = App.el('input'); inp.type = 'text'; inp.value = '0.00';
+    f.appendChild(inp); wrap.appendChild(f);
+    var row = App.el('div', 'chip-row');
+    ['0', '0.00', '#,##0', '#,##0.00', '0%', '"₹"#,##0.00'].forEach(function (pat) {
+      var b = App.el('button', 'chip', pat);
+      b.onclick = function () { inp.value = pat; };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    App.modal({
+      title: 'Apna number format', body: wrap,
+      buttons: [{
+        label: 'Lagao', kind: 'primary', onClick: function () {
+          var pat = (inp.value || '').trim();
+          if (!pat) { App.toast('Pattern likho'); return false; }
+          App.pushUndo();
+          eachSelected(function (r, c) {
+            var st = App.ensureStyle(r, c);
+            st.fmt = 'custom'; st.pattern = pat;
+          });
+          App.paintAll(); App.save();
+          App.toast('Format lag gaya: ' + pat);
+        }
+      }]
+    });
+  };
+
+  // ---------------- pivot table ----------------
+  T.pivotDialog = function () {
+    var used = usedRange();
+    if (used.r2 < used.r1 + 1 || used.c2 < used.c1) {
+      App.toast('Pehle data likho - pehli row header, neeche data');
+      return;
+    }
+    var cols = [];
+    for (var c = used.c1; c <= used.c2; c++) {
+      cols.push({ c: c, name: App.displayText(used.r1, c) || ('Column ' + Engine.numToCol(c)) });
+    }
+    var srcSheet = App.book.activeSheet;
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Data ki pehli row header maani jaati hai (' + used.r1 + ' row). Pivot ek nayi sheet mein banega.'));
+    function mkSelect(label) {
+      var f = App.el('div', 'field');
+      f.appendChild(App.el('label', null, label));
+      var sel = App.el('select');
+      cols.forEach(function (cc) {
+        var o = App.el('option', null, Engine.numToCol(cc.c) + ' - ' + cc.name);
+        o.value = String(cc.c);
+        sel.appendChild(o);
+      });
+      f.appendChild(sel); wrap.appendChild(f);
+      return sel;
+    }
+    var rowSel = mkSelect('Kis column se group karein? (jaise Naam)');
+    var valSel = mkSelect('Kaunsi column jodni hai? (number wali)');
+    if (cols.length > 1) valSel.value = String(cols[cols.length - 1].c);
+    var aggRow = App.el('div', 'chip-row');
+    var agg = 'sum';
+    [['sum', 'Jod (Sum)'], ['count', 'Ginti (Count)'], ['avg', 'Ausat (Average)']].forEach(function (a) {
+      var b = App.el('button', 'chip' + (a[0] === 'sum' ? ' on' : ''), a[1]);
+      b.onclick = function () {
+        agg = a[0];
+        aggRow.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+      };
+      aggRow.appendChild(b);
+    });
+    var f3 = App.el('div', 'field');
+    f3.appendChild(App.el('label', null, 'Kya karna hai?'));
+    f3.appendChild(aggRow); wrap.appendChild(f3);
+    App.modal({
+      title: 'Pivot table banao', body: wrap,
+      buttons: [{
+        label: 'Banao', kind: 'primary', onClick: function () {
+          T.makePivot(used, +rowSel.value, +valSel.value, agg, srcSheet);
+        }
+      }]
+    });
+  };
+
+  T.makePivot = function (used, rowCol, valCol, agg, srcSheet) {
+    var src = srcSheet || App.book.activeSheet;
+    function cellRes(r, c) { return App.cache.get(src + '!' + Engine.refStr(c, r)) || { kind: 'blank', v: null }; }
+    function cellText(r, c) {
+      var res = cellRes(r, c);
+      if (res.kind === 'error') return res.display || '';
+      if (res.kind === 'blank') return '';
+      if (res.kind === 'bool') return res.v ? 'TRUE' : 'FALSE';
+      return res.v == null ? '' : String(res.v);
+    }
+    var map = {}, order = [];
+    for (var r = used.r1 + 1; r <= used.r2; r++) {
+      var key = cellText(r, rowCol);
+      if (key === '') continue;
+      var res = cellRes(r, valCol);
+      var num = res.kind === 'number' ? res.v : Number(String(cellText(r, valCol)).replace(/[₹,%\s]/g, ''));
+      if (isNaN(num)) num = 0;
+      if (!map[key]) { map[key] = { sum: 0, count: 0 }; order.push(key); }
+      map[key].sum += num; map[key].count++;
+    }
+    if (!order.length) { App.toast('Pivot ke liye koi data nahi mila'); return; }
+    var rowName = cellText(used.r1, rowCol) || ('Column ' + Engine.numToCol(rowCol));
+    var valName = cellText(used.r1, valCol) || ('Column ' + Engine.numToCol(valCol));
+    var aggLabel = agg === 'count' ? 'Ginti' : agg === 'avg' ? 'Ausat' : 'Jod';
+    var rows = [[rowName, aggLabel + ' - ' + valName]];
+    var total = { sum: 0, count: 0 };
+    order.forEach(function (k) {
+      var v = map[k];
+      var out = agg === 'count' ? v.count : agg === 'avg' ? Math.round(v.sum / v.count * 100) / 100 : Math.round(v.sum * 100) / 100;
+      rows.push([k, String(out)]);
+      total.sum += v.sum; total.count += v.count;
+    });
+    var totOut = agg === 'count' ? total.count : agg === 'avg' ? Math.round(total.sum / total.count * 100) / 100 : Math.round(total.sum * 100) / 100;
+    rows.push(['KUL', String(totOut)]);
+
+    App.pushUndo();
+    var name = 'Pivot', i = 2;
+    while (App.book.sheets[name]) { name = 'Pivot ' + i; i++; }
+    var sh = { name: name, rows: Math.max(40, rows.length + 10), cols: 6, cells: {}, colW: { 1: 170, 2: 150 }, rowH: {}, freezeRow: true, filter: null };
+    rows.forEach(function (row, ri) {
+      row.forEach(function (val, ci) {
+        if (val === '' || val == null) return;
+        sh.cells[Engine.refStr(ci + 1, ri + 1)] = { raw: String(val), style: {} };
+      });
+    });
+    // header bold + total bold
+    [1, rows.length].forEach(function (rr) {
+      for (var c2 = 1; c2 <= 2; c2++) {
+        var ref = Engine.refStr(c2, rr);
+        if (!sh.cells[ref]) sh.cells[ref] = { raw: '', style: {} };
+        sh.cells[ref].style.b = true;
+        if (rr === 1) sh.cells[ref].style.bg = '#ccfbf1';
+      }
+    });
+    App.book.sheets[name] = sh;
+    App.book.order.push(name);
+    App.book.activeSheet = name;
+    App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+    App.buildGrid(); App.renderSheetTabs(); App.save();
+    App.toast('Pivot taiyar: ' + name + ' (' + order.length + ' group)');
+  };
+
+  // ---------------- merge cells ----------------
+  T.mergeToggle = function () {
+    var sh = App.sheet();
+    var rg = App.range();
+    var list = sh.merges || (sh.merges = []);
+    // agar selection ke andar pehle se merge hai to unmerge karo
+    var overlapping = list.filter(function (m) {
+      return !(m.r2 < rg.r1 || m.r1 > rg.r2 || m.c2 < rg.c1 || m.c1 > rg.c2);
+    });
+    App.pushUndo();
+    if (overlapping.length) {
+      sh.merges = list.filter(function (m) { return overlapping.indexOf(m) < 0; });
+      App.buildGrid(); App.save();
+      App.toast('Merge hata diya');
+      return;
+    }
+    if (rg.r1 === rg.r2 && rg.c1 === rg.c2) { App.toast('Pehle 2 ya zyada cell chuno'); return; }
+    // sirf pehle cell ki value rakho
+    for (var r = rg.r1; r <= rg.r2; r++) {
+      for (var c = rg.c1; c <= rg.c2; c++) {
+        if (r === rg.r1 && c === rg.c1) continue;
+        if (App.getCell(r, c)) App.setRaw(r, c, '');
+      }
+    }
+    sh.merges.push({ r1: rg.r1, c1: rg.c1, r2: rg.r2, c2: rg.c2 });
+    App.buildGrid(); App.save();
+    App.setSel(rg.r1, rg.c1);
+    App.toast('Cell jod diye (' + (rg.r2 - rg.r1 + 1) + 'x' + (rg.c2 - rg.c1 + 1) + ')');
+  };
+
+  // ---------------- conditional formatting ----------------
+  T.cfDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Chune hue cell par rule lagta hai - jaise "33 se kam" par lal rang.'));
+    var opField = App.el('div', 'field');
+    opField.appendChild(App.el('label', null, 'Rule kya ho?'));
+    var op = App.el('select');
+    [['lt', 'Value isse chhoti ho (<)'], ['gt', 'Value isse badi ho (>)'], ['eq', 'Value bilkul ye ho (=)'],
+     ['contains', 'Text mein ye shabd ho'], ['empty', 'Cell khaali ho']].forEach(function (p) {
+      var o = App.el('option', null, p[1]); o.value = p[0]; op.appendChild(o);
+    });
+    opField.appendChild(op); wrap.appendChild(opField);
+    var valField = App.el('div', 'field');
+    valField.appendChild(App.el('label', null, 'Value (jaise 33 ya "Pass")'));
+    var inp = App.el('input'); inp.type = 'text'; inp.placeholder = '33';
+    valField.appendChild(inp); wrap.appendChild(valField);
+    op.onchange = function () { valField.style.display = op.value === 'empty' ? 'none' : 'block'; };
+    var colField = App.el('div', 'field');
+    colField.appendChild(App.el('label', null, 'Rang'));
+    var row = App.el('div', 'chip-row');
+    var chosen = 'red';
+    [['red', 'Lal', '#fee2e2', '#b91c1c'], ['green', 'Hara', '#dcfce7', '#15803d'],
+     ['amber', 'Peela', '#fef3c7', '#b45309'], ['blue', 'Neela', '#dbeafe', '#1d4ed8']].forEach(function (c) {
+      var b = App.el('button', 'chip' + (c[0] === 'red' ? ' on' : ''), c[1]);
+      b.onclick = function () { chosen = c[0]; row.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); };
+      row.appendChild(b);
+    });
+    colField.appendChild(row); wrap.appendChild(colField);
+    wrap.appendChild(App.el('p', 'hint', 'Abhi lage rules: ' + ((App.sheet().cf || []).length) + '. Neeche "Rules hatao" se saaf kar sakte ho.'));
+    App.modal({
+      title: 'Rang rule (conditional formatting)', body: wrap,
+      buttons: [
+        { label: 'Rules hatao', kind: 'ghost', onClick: function () { App.sheet().cf = []; App.paintAll(); App.save(); App.toast('Saare rules hate'); } },
+        {
+          label: 'Rule lagao', kind: 'primary', onClick: function () {
+            if (op.value !== 'empty' && !inp.value) { App.toast('Value likho'); return false; }
+            var rg = App.range();
+            App.pushUndo();
+            var sh = App.sheet();
+            sh.cf = sh.cf || [];
+            var colmap = { red: ['#fee2e2', '#b91c1c'], green: ['#dcfce7', '#15803d'], amber: ['#fef3c7', '#b45309'], blue: ['#dbeafe', '#1d4ed8'] };
+            sh.cf.push({ range: rg, op: op.value, val: inp.value, bg: colmap[chosen][0], fc: colmap[chosen][1] });
+            App.paintAll(); App.save();
+            App.toast('Rule lag gaya - ' + (rg.r2 - rg.r1 + 1) + 'x' + (rg.c2 - rg.c1 + 1) + ' cell par');
+          }
+        }
+      ]
+    });
+  };
+
+  // ---------------- data validation ----------------
+  T.validationDialog = function () {
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint', 'Chune hue cell par dropdown lagega. Values comma se alag karo: Haan, Nahi, Baad mein'));
+    var f1 = App.el('div', 'field');
+    f1.appendChild(App.el('label', null, 'Values (comma se alag)'));
+    var inp = App.el('input'); inp.type = 'text'; inp.placeholder = 'Haan, Nahi, Baad mein';
+    f1.appendChild(inp); wrap.appendChild(f1);
+    var f2 = App.el('div', 'field');
+    f2.appendChild(App.el('label', null, 'Number limit (optional) - kam se kam / zyada se zyada'));
+    var minI = App.el('input'); minI.type = 'number'; minI.placeholder = 'kam se kam';
+    var maxI = App.el('input'); maxI.type = 'number'; maxI.placeholder = 'zyada se zyada';
+    minI.style.marginBottom = '6px';
+    f2.appendChild(minI); f2.appendChild(maxI); wrap.appendChild(f2);
+    wrap.appendChild(App.el('p', 'hint', 'Rule lagne ke baad cell par double tap karo - values ki list khul jayegi.'));
+    App.modal({
+      title: 'Dropdown / value limit', body: wrap,
+      buttons: [
+        { label: 'Hatao', kind: 'ghost', onClick: function () {
+          var sh = App.sheet(); var rg = App.range();
+          sh.validations = sh.validations || {};
+          for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) delete sh.validations[Engine.refStr(c, r)];
+          App.save(); App.toast('Rule hat gaya');
+        } },
+        {
+          label: 'Lagao', kind: 'primary', onClick: function () {
+            var vals = (inp.value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+            if (!vals.length && !minI.value && !maxI.value) { App.toast('Values ya number limit do'); return false; }
+            App.pushUndo();
+            var sh = App.sheet(); var rg = App.range();
+            sh.validations = sh.validations || {};
+            for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) {
+              sh.validations[Engine.refStr(c, r)] = {
+                values: vals, min: minI.value === '' ? null : +minI.value, max: maxI.value === '' ? null : +maxI.value
+              };
+            }
+            App.save();
+            App.toast(vals.length ? ('Dropdown ready - ' + vals.length + ' values') : 'Number limit lag gayi');
+          }
+        }
+      ]
+    });
+  };
+
+  // ---------------- remove duplicates ----------------
+  T.removeDuplicates = function () {
+    var rg = App.range();
+    var range = (rg.r2 > rg.r1) ? rg : usedRange();
+    var start = range.r1 === 1 ? 2 : range.r1;
+    var seen = {}, removed = 0, kept = [];
+    for (var r = start; r <= range.r2; r++) {
+      var key = '';
+      for (var c = range.c1; c <= range.c2; c++) key += App.displayText(r, c) + '\u0001';
+      if (key.trim() === '\u0001'.repeat(range.c2 - range.c1 + 1).trim()) continue;
+      if (seen[key]) { removed++; continue; }
+      seen[key] = 1; kept.push(r);
+    }
+    if (!removed) { App.toast('Koi duplicate nahi mila'); return; }
+    App.pushUndo();
+    var sh = App.sheet();
+    var newCells = {};
+    for (var ref in sh.cells) {
+      var p2 = Engine.parseRef(ref); if (!p2) continue;
+      if (p2.r >= start && p2.r <= range.r2) {
+        var idx = kept.indexOf(p2.r);
+        if (idx < 0) continue;
+        newCells[Engine.refStr(p2.c, start + idx)] = sh.cells[ref];
+      } else newCells[ref] = sh.cells[ref];
+    }
+    sh.cells = newCells;
+    App.rebuild();
+    App.toast(removed + ' duplicate row hata di');
+  };
+
+  T.toggleWrap = function () {
+    App.pushUndo();
+    var st = App.styleOf(App.sel.r, App.sel.c);
+    var on = !st.wrap;
+    eachSelected(function (r, c) {
+      var st2 = App.ensureStyle(r, c);
+      if (on) st2.wrap = true; else delete st2.wrap;
+    });
+    App.paintAll(); App.save();
+    App.toast(on ? 'Wrap chalu - text toot kar dikhega' : 'Wrap band');
+  };
+
+  T.toggleFreezeCol = function () {
+    var sh = App.sheet();
+    sh.freezeCol = !sh.freezeCol;
+    App.buildGrid(); App.save();
+    App.toast(sh.freezeCol ? 'Pehla column ab baayein hi rahega' : 'Column freeze band');
+  };
+
+  T.toggleDark = function () {
+    App.book.dark = !App.book.dark;
+    App.applyDark();
+    App.save();
+    App.toast(App.book.dark ? 'Dark mode chalu' : 'Dark mode band');
+  };
+
+  var KEYS = [
+    ['Ctrl + C / X / V', 'Copy / Cut / Paste'],
+    ['Ctrl + Z / Ctrl + Y', 'Undo (peeche) / Redo (aage)'],
+    ['Ctrl + B / I / U', 'Mota / Tircha / Neeche rekha'],
+    ['Ctrl + S', 'File save karo (.szy download)'],
+    ['Ctrl + O', 'File kholo'],
+    ['Ctrl + F ya Ctrl + H', 'Dhoondo aur badlo (Find & Replace)'],
+    ['Ctrl + A', 'Poori sheet chuno'],
+    ['Delete', 'Chune hue cell khaali karo'],
+    ['Ctrl + Home / Ctrl + End', 'Sheet ke shuru / aakhir mein jao'],
+    ['Ctrl + Arrow', 'Data ke aakhir tak jump karo'],
+    ['Shift + Arrow', 'Selection badhao'],
+    ['Ctrl + Space / Shift + Space', 'Poora column / poori row chuno'],
+    ['Alt + Enter', 'Ek cell mein nayi line'],
+    ['F2 ya Enter', 'Cell ko badlo (edit)'],
+    ['Ctrl + ;', 'Aaj ki tareekh daalo'],
+    ['Ctrl + PageUp / PageDown', 'Agli / pichli sheet'],
+    ['Tab / Shift + Tab', 'Aage / peeche wale cell par jao'],
+    ['Ctrl + D / Ctrl + R', 'Upar wali value neeche / baayein wali daayein bharo'],
+    ['Enter / Shift + Enter', 'Neeche / upar wale cell par jao'],
+    ['=ROW() / =COLUMN()', 'Is cell ki row / column number']
+  ];
+
+  T.helpSheet = function () {
+    var rows = TOOLS.filter(function (t) { return !t.sep; }).map(function (t) {
+      return '<tr><td style="padding:4px 6px;font-weight:700;white-space:nowrap">' + (t.ico || '') + ' ' + t.lbl + '</td><td style="padding:4px 6px" class="hint">' + t.tip + '</td></tr>';
+    }).join('');
+    var body =
+      '<p class="hint" style="margin-top:0">Har button ka matlab - ek jagah. Kuch bhi samajh na aaye to "Seekho" dabao, 5 minute ka tour chalta hai.</p>' +
+      '<table style="width:100%;border-collapse:collapse">' + rows + '</table>' +
+      '<h4 style="margin:16px 0 6px">Keyboard shortcut (Excel jaise)</h4>' +
+      '<table style="width:100%;border-collapse:collapse">' + KEYS.map(function (row) {
+        return '<tr><td style="padding:4px 6px;white-space:nowrap"><span class="kbd">' + row[0] + '</span></td><td style="padding:4px 6px" class="hint">' + row[1] + '</td></tr>';
+      }).join('') + '</table>' +
+      '<h4 style="margin:16px 0 6px">Chhote tips</h4>' +
+      '<p class="hint">• Cell par <b>do baar tap</b> karo to likhne ka box khulta hai.<br>' +
+      '• Upar wale <b>fx</b> box mein seedha formula likh sakte ho, jaise <span class="kbd">=SUM(B2:B10)</span><br>' +
+      '• Formula hamesha <b>=</b> se shuru hota hai.<br>' +
+      '• Ek hi jaise number neeche bharne ke liye: cell chuno, dabao <span class="kbd">Ctrl</span>+<span class="kbd">D</span><br>' +
+      '• Sab kuch apne aap save hota hai - phone band karke wapas kholo, data wahin milega.</p>';
+    App.modal({ title: 'Madad - kaise kya karein', body: body, buttons: [{ label: 'Samajh gaya', kind: 'primary' }] });
+  };
+})();
+
+/* ===== tools2.js ===== */
+/* Sheetzy tools 2 - file save/open (CSV + XLSX), print, charts */
+(function () {
+  'use strict';
+  var T = window.Tools, App = window.App;
+
+  function download(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function gridValues() {
+    var used = T.usedRange();
+    var out = [];
+    for (var r = used.r1; r <= used.r2; r++) {
+      var row = [];
+      for (var c = used.c1; c <= used.c2; c++) {
+        var res = App.valueOf(r, c);
+        row.push(res.kind === 'number' ? String(res.v) : App.displayText(r, c));
+      }
+      out.push(row);
+    }
+    return { rows: out, used: used };
+  }
+
+  // ---------------- Sheetzy .szy file ----------------
+  T.saveSZY = function () {
+    if (App.editing) App.commitEdit();
+    var payload = { app: 'Sheetzy', format: 'szy', version: 1, savedAt: new Date().toISOString(), book: App.book };
+    var name = String(App.book.name || App.book.activeSheet || 'meri-sheet')
+      .replace(/[^\w\u0900-\u097F -]/g, '').trim() || 'meri-sheet';
+    download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), name + '.szy');
+    App.save(true);
+    markBackup();
+    App.toast('.szy file download ho gayi - "Kholo" se wapas khulegi', 2600);
+  };
+
+  function szyPayload() {
+    if (App.editing) App.commitEdit();
+    var payload = { app: 'Sheetzy', format: 'szy', version: 1, savedAt: new Date().toISOString(), book: App.book };
+    var name = String(App.book.name || App.book.activeSheet || 'meri-sheet')
+      .replace(/[^\w\u0900-\u097F -]/g, '').trim() || 'meri-sheet';
+    return { payload: payload, name: name, json: JSON.stringify(payload) };
+  }
+  function markBackup() { try { localStorage.setItem('sheetzyLastBackup', new Date().toISOString()); } catch (e) { } }
+
+  // v1.10.0 - "Bhejo": .szy WhatsApp / kisi bhi app se share (#share)
+  T.shareSZY = function () {
+    var d = szyPayload();
+    App.save(true);
+    var file;
+    try { file = new File([d.json], d.name + '.szy', { type: 'application/json' }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: d.name, text: d.name + ' - Sheetzy file (Kholo se khulegi)' })
+        .then(function () { markBackup(); App.toast('File bhej di - "Kholo" se wapas khulegi', 3000); })
+        .catch(function () { });
+      return;
+    }
+    download(new Blob([d.json], { type: 'application/json' }), d.name + '.szy');
+    markBackup();
+    App.toast('Share yahan nahi chalta - .szy download kar di, WhatsApp se bhej do', 3400);
+  };
+
+  function readSZY(f) {
+    T.addRecent(f.name, 'szy');
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var data = JSON.parse(String(fr.result || ''));
+        var book = data && data.book ? data.book : (data && data.sheets ? data : null);
+        if (!book || !book.sheets || !book.order || !book.order.length) throw new Error('ye .szy file theek nahi hai');
+        App.pushUndo();
+        book.order.forEach(function (n) {
+          var sh = book.sheets[n];
+          if (!sh) return;
+          sh.cells = sh.cells || {}; sh.colW = sh.colW || {}; sh.rowH = sh.rowH || {};
+          sh.rows = sh.rows || 120; sh.cols = sh.cols || 20;
+        });
+        App.book = book;
+        if (!App.book.sheets[App.book.activeSheet]) App.book.activeSheet = App.book.order[0];
+        App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+        App.applyEasy();
+        App.buildGrid();
+        App.renderSheetTabs();
+        App.save(true);
+        App.toast('Khul gayi: ' + (f.name || 'file'), 2400);
+        if (App.sheet() && App.sheet().chart) T.restoreChart();
+      } catch (e) {
+        App.toast('File padhne mein dikkat: ' + e.message, 3600);
+      }
+    };
+    fr.readAsText(f);
+  }
+
+  // ---------------- CSV ----------------
+  T.exportCSV = function () {
+    var g = gridValues();
+    if (!g.rows.length) { App.toast('Sheet khaali hai'); return; }
+    var csv = g.rows.map(function (row) {
+      return row.map(function (v) {
+        v = v == null ? '' : String(v);
+        if (/[",\n\r]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+        return v;
+      }).join(',');
+    }).join('\r\n');
+    var name = (App.book.activeSheet || 'sheet').replace(/[^\w\u0900-\u097F -]/g, '') || 'sheet';
+    download(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), name + '.csv');
+    App.toast('CSV file download ho gayi');
+  };
+
+  function parseCSV(text) {
+    text = text.replace(/^\ufeff/, '');
+    var firstLine = text.split(/\r?\n/)[0] || '';
+    var delim = ',';
+    if ((firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length) delim = ';';
+    if ((firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length) delim = '\t';
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { cur += '"'; i++; }
+          else q = false;
+        } else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cur); cur = ''; }
+      else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (ch === '\r') { /* skip */ }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r[0] || '').trim() !== ''; });
+  }
+
+  function loadMatrix(name, rows) {
+    App.pushUndo();
+    var sheetName = (name || 'File').replace(/\.[a-z0-9]+$/i, '').slice(0, 22) || 'File';
+    var base = sheetName, i = 2;
+    while (App.book.sheets[sheetName]) { sheetName = base + ' ' + i; i++; }
+    var maxC = 1;
+    rows.forEach(function (r) { if (r.length > maxC) maxC = r.length; });
+    var sh = {
+      name: sheetName, rows: Math.max(60, rows.length + 20), cols: Math.max(12, maxC + 2),
+      cells: {}, colW: {}, rowH: {}, freezeRow: true, filter: null
+    };
+    rows.forEach(function (row, ri) {
+      row.forEach(function (val, ci) {
+        if (val === '' || val === null || val === undefined) return;
+        sh.cells[Engine.refStr(ci + 1, ri + 1)] = { raw: String(val), style: {} };
+      });
+    });
+    App.book.sheets[sheetName] = sh;
+    App.book.order.push(sheetName);
+    App.book.activeSheet = sheetName;
+    App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+    App.buildGrid(); App.renderSheetTabs(); App.save();
+    App.toast('"' + sheetName + '" khul gayi (' + rows.length + ' row)');
+  }
+
+  T.pickFile = function (kind) {
+    var inp = App.$('#fileInput');
+    inp.value = '';
+    inp.accept = kind === 'szy' ? '.szy,application/json'
+      : kind === 'xlsx' ? '.xlsx,.xls,.xlsm,.ods'
+        : kind === 'csv' ? '.csv,.txt' : '';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var name = f.name || '';
+      var ok = true;
+      if (kind === 'szy' && !/\.szy$/i.test(name)) ok = false;
+      if (kind === 'xlsx' && !/\.(xlsx|xls|xlsm|ods)$/i.test(name)) ok = false;
+      if (kind === 'csv' && !/\.(csv|txt)$/i.test(name)) ok = false;
+      if (!ok) { App.toast('Ye file is option ki nahi hai - sahi file chuno', 3000); return; }
+      if (/\.szy$/i.test(name)) readSZY(f);
+      else if (/\.(xlsx|xls|xlsm|ods)$/i.test(name)) readXLSX(f);
+      else readCSVFile(f);
+    };
+    inp.click();
+  };
+
+  T._parseCSV = parseCSV;
+  T._loadMatrix = loadMatrix;
+
+  function readCSVFile(f) {
+    T.addRecent(f.name, 'csv');
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var rows = parseCSV(String(fr.result || ''));
+        if (!rows.length) { App.toast('File khaali hai'); return; }
+        loadMatrix(f.name, rows);
+      } catch (e) { App.toast('File padhne mein dikkat: ' + e.message); }
+    };
+    fr.readAsText(f, 'utf-8');
+  }
+
+  // ---------------- XLSX ----------------
+  function xlsxReady() { return typeof XLSX !== 'undefined' && XLSX && XLSX.utils; }
+  var xlsxLoading = false;
+  function ensureXLSX(cb) {
+    if (xlsxReady()) { cb(); return; }
+    if (xlsxLoading) return;
+    xlsxLoading = true;
+    App.toast('Excel engine aa raha hai…');
+    var s = document.createElement('script');
+    s.src = 'xlsx.full.min.js';
+    s.onload = function () { xlsxLoading = false; cb(); };
+    s.onerror = function () {
+      xlsxLoading = false;
+      App.toast('Excel engine load nahi hua - CSV wala button use karo', 3200);
+    };
+    document.head.appendChild(s);
+  }
+
+  T.exportXLSX = function () {
+    ensureXLSX(doExportXLSX);
+  };
+  function fmtCode(st) {
+    if (!st) return null;
+    if (st.fmt === 'currency') return '"₹"#,##0.00';
+    if (st.fmt === 'percent') return '0.00%';
+    if (st.fmt === 'decimal') return '0.00';
+    if (st.fmt === 'number') return '#,##0.00';
+    if (st.fmt === 'date') return 'dd/mm/yyyy';
+    if (st.fmt === 'time') return 'hh:mm';
+    return null;
+  }
+  function usedRangeOf(sh) {
+    var maxR = 1, maxC = 1;
+    Object.keys(sh.cells).forEach(function (ref) {
+      var m = ref.match(/^([A-Z]+)(\d+)$/);
+      if (!m) return;
+      var c = 0, col = m[1];
+      for (var k = 0; k < col.length; k++) c = c * 26 + (col.charCodeAt(k) - 64);
+      var r = parseInt(m[2], 10);
+      if (r > maxR) maxR = r;
+      if (c > maxC) maxC = c;
+    });
+    return { r1: 1, c1: 1, r2: maxR, c2: maxC };
+  }
+  function sheetToWS(sh) {
+    var used = usedRangeOf(sh);
+    var ws = {};
+    for (var r = used.r1; r <= used.r2; r++) {
+      for (var c = used.c1; c <= used.c2; c++) {
+        var cell = sh.cells[Engine.refStr(c, r)];
+        if (!cell || cell.raw === '' || cell.raw == null) continue;
+        var addr = XLSX.utils.encode_cell({ r: r - 1, c: c - 1 });
+        var raw = String(cell.raw);
+        var res = App.cache ? App.cache.get(sh.name + '!' + Engine.refStr(c, r)) : null;
+        var obj = null;
+        if (raw.charAt(0) === '=') {
+          var val = res ? res.v : null;
+          var num = typeof val === 'number' ? val : null;
+          obj = { t: num === null ? 's' : 'n', f: raw.slice(1) };
+          if (num === null) obj.v = (res && res.v != null) ? String(res.v) : '';
+          else obj.v = num;
+        } else if (raw !== '' && !isNaN(Number(raw.replace(/,/g, ''))) && String(Number(raw.replace(/,/g, ''))) === raw) {
+          obj = { t: 'n', v: Number(raw) };
+        } else {
+          obj = { t: 's', v: raw };
+        }
+        var z = fmtCode(cell.style);
+        if (z && obj.t === 'n') obj.z = z;
+        ws[addr] = obj;
+      }
+    }
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: used.r1 - 1, c: used.c1 - 1 }, e: { r: used.r2 - 1, c: used.c2 - 1 } });
+    ws['!cols'] = [];
+    for (var cc = used.c1; cc <= used.c2; cc++) {
+      var px = sh.colW[cc] || 96;
+      ws['!cols'].push({ wch: Math.max(6, Math.round(px / 7)) });
+    }
+    ws['!rows'] = [];
+    for (var rr = used.r1; rr <= used.r2; rr++) {
+      ws['!rows'].push({ hpt: Math.round((sh.rowH[rr] || 30) * 0.75) });
+    }
+    return ws;
+  }
+  function doExportXLSX() {
+    if (!xlsxReady()) { App.toast('Excel engine load nahi hua - CSV use karo'); return; }
+    var wb = XLSX.utils.book_new();
+    var names = App.book.order.filter(function (n) { return App.book.sheets[n]; });
+    var count = 0;
+    names.forEach(function (n) {
+      var sh = App.book.sheets[n];
+      var ws = sheetToWS(sh);
+      var safe = String(n).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31) || ('Sheet' + (count + 1));
+      XLSX.utils.book_append_sheet(wb, ws, safe);
+      count++;
+    });
+    var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: false });
+    var name = String(App.book.name || App.book.activeSheet || 'sheet').replace(/[^\w\u0900-\u097F -]/g, '') || 'sheet';
+    download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
+    App.toast('Excel ban gayi - ' + count + ' sheet, formula aur format ke saath', 3000);
+  };
+
+  function readXLSX(f) {
+    ensureXLSX(function () { readXLSX2(f); });
+  }
+  function readXLSX2(f) {
+    if (!xlsxReady()) { App.toast('Excel engine load nahi hua'); return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array', cellStyles: true });
+        App.pushUndo();
+        var first = null, total = 0;
+        wb.SheetNames.forEach(function (nm) {
+          var ws = wb.Sheets[nm];
+          if (!ws || !ws['!ref']) return;
+          var range = XLSX.utils.decode_range(ws['!ref']);
+          var sheetName = String(nm || 'Sheet').slice(0, 22);
+          var base = sheetName, n2 = 2;
+          while (App.book.sheets[sheetName]) { sheetName = base + ' ' + n2; n2++; }
+          var sh = {
+            name: sheetName,
+            rows: Math.max(60, range.e.r + 20),
+            cols: Math.max(12, range.e.c + 3),
+            cells: {}, colW: {}, rowH: {}, freezeRow: false, freezeCol: false, filter: null,
+            hiddenRows: {}, hiddenCols: {}, tabColor: null, protect: false
+          };
+          for (var r = range.s.r; r <= range.e.r; r++) {
+            for (var c = range.s.c; c <= range.e.c; c++) {
+              var cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+              if (!cell) continue;
+              var raw = '';
+              if (cell.f) raw = '=' + cell.f;
+              else if (cell.v == null) continue;
+              else raw = String(cell.v);
+              if (raw === '') continue;
+              var stl = {};
+              var cs = cell.s || null;
+              if (cs) {
+                if (cs.font && cs.font.bold) stl.b = true;
+                if (cs.font && cs.font.color && cs.font.color.rgb) {
+                  var fc2 = String(cs.font.color.rgb);
+                  if (/^[0-9A-Fa-f]{6}$/.test(fc2)) stl.fc = '#' + fc2;
+                }
+                if (cs.fill && cs.fill.fgColor && cs.fill.fgColor.rgb) {
+                  var bg2 = String(cs.fill.fgColor.rgb);
+                  if (/^[0-9A-Fa-f]{6}$/.test(bg2)) stl.bg = '#' + bg2;
+                }
+                if (cs.font && cs.font.sz) stl.fs = Math.round(cs.font.sz);
+              }
+              sh.cells[Engine.refStr(c + 1, r + 1)] = { raw: raw, style: stl };
+              total++;
+            }
+          }
+          if (ws['!cols']) {
+            for (var ci = 0; ci < ws['!cols'].length; ci++) {
+              var w = ws['!cols'][ci];
+              if (w && w.wch) sh.colW[ci + 1] = Math.max(56, Math.round(w.wch * 7));
+            }
+          }
+          App.book.sheets[sheetName] = sh;
+          App.book.order.push(sheetName);
+          if (!first) first = sheetName;
+        });
+        if (!first) { App.toast('Is file me koi data nahi mila'); return; }
+        App.book.activeSheet = first;
+        App.sel = { r: 1, c: 1, r2: 1, c2: 1 };
+        App.buildGrid(); App.renderSheetTabs(); App.save();
+        App.toast('Excel khul gayi - ' + wb.SheetNames.length + ' sheet, ' + total + ' cell', 3000);
+      } catch (e) { App.toast('Excel file padhne mein dikkat: ' + e.message); }
+    };
+    fr.readAsArrayBuffer(f);
+  }
+
+  // ---------------- print ----------------
+  T.printSheet = function () {
+    if (App.editing) App.commitEdit();
+    App.save(true);
+    App.toast('Print dialog khul raha hai - "Save as PDF" bhi chun sakte ho');
+    setTimeout(function () { window.print(); }, 400);
+  };
+
+  // ---------------- charts ----------------
+  var PALETTE = ['#0f766e', '#f59e0b', '#2563eb', '#db2777', '#16a34a', '#7c3aed', '#dc2626', '#0891b2'];
+
+  function chartData() {
+    var rg = App.range();
+    var r1 = rg.r1, r2 = rg.r2, c1 = rg.c1, c2 = rg.c2;
+    if (r1 === r2 && c1 === c2) {
+      // single cell -> use whole used range
+      var u = T.usedRange();
+      r1 = u.r1; r2 = u.r2; c1 = u.c1; c2 = u.c2;
+    }
+    var matrix = [];
+    for (var r = r1; r <= r2; r++) {
+      var row = [];
+      for (var c = c1; c <= c2; c++) {
+        var res = App.valueOf(r, c);
+        row.push(res.kind === 'number' ? res.v : App.displayText(r, c));
+      }
+      matrix.push(row);
+    }
+    if (!matrix.length) return null;
+    var firstColText = matrix.every(function (row) { return typeof row[0] !== 'number'; });
+    var hasHeader = matrix.length > 1 && matrix[0].some(function (v, i) { return i > 0 && typeof v !== 'number' && v !== ''; });
+    var labels = [], series = [], names = [];
+    var startRow = 0;
+    if (hasHeader) { startRow = 1; }
+    if (firstColText) {
+      var colStart = 1;
+      for (var c2i = colStart; c2i < matrix[0].length; c2i++) {
+        names.push(hasHeader && matrix[0][c2i] !== '' ? String(matrix[0][c2i]) : 'Series ' + (c2i - colStart + 1));
+        series.push([]);
+      }
+      for (var ri = startRow; ri < matrix.length; ri++) {
+        labels.push(String(matrix[ri][0] || ('Row ' + (r1 + ri))));
+        for (var ci = 1; ci < matrix[ri].length; ci++) {
+          var v = matrix[ri][ci];
+          series[ci - 1].push(typeof v === 'number' ? v : 0);
+        }
+      }
+    } else {
+      for (var ci2 = 0; ci2 < matrix[0].length; ci2++) {
+        names.push('Column ' + Engine.numToCol(c1 + ci2));
+        series.push([]);
+      }
+      for (var ri2 = 0; ri2 < matrix.length; ri2++) {
+        labels.push('Row ' + (r1 + ri2));
+        for (var ci3 = 0; ci3 < matrix[ri2].length; ci3++) {
+          var v2 = matrix[ri2][ci3];
+          series[ci3].push(typeof v2 === 'number' ? v2 : 0);
+        }
+      }
+    }
+    if (!labels.length) return null;
+    return { labels: labels, series: series, names: names };
+  }
+
+  T.chartDialog = function () {
+    var data = chartData();
+    if (!data) { App.toast('Chart ke liye pehle data likho'); return; }
+    var wrap = App.el('div');
+    wrap.appendChild(App.el('p', 'hint',
+      'Chart ' + data.labels.length + ' row aur ' + data.series.length + ' column se banega. Type chuno:'));
+    var row = App.el('div', 'chip-row');
+    [['bar', 'Bar (khada)', 'chart'], ['line', 'Line', 'line'], ['pie', 'Pie (gol)', 'pie']].forEach(function (p) {
+      var b = App.el('button', 'chip');
+      b.innerHTML = ICON(p[2], 16) + ' ' + p[1];
+      b.onclick = function () { App.closeModal(); showChart(p[0], data); };
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    wrap.appendChild(App.el('p', 'hint', 'Tip: pehle column mein naam likho aur baaki column mein number - tab chart mein naam dikhte hain.'));
+    App.modal({ title: 'Chart banao', body: wrap, buttons: [{ label: 'Band karo', kind: 'ghost' }] });
+  };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  T.restoreChart = function () {
+    var ch = App.sheet() && App.sheet().chart;
+    if (!ch || !ch.r) return;
+    App.setSel(ch.r.r1, ch.r.c1, ch.r.r2, ch.r.c2, true);
+    var d = chartData();
+    if (d) showChart(ch.type || 'bar', d);
+  };
+
+  function showChart(type, data) {
+    var panel = App.$('#chartPanel');
+    var W = 560, H = 340, pad = { l: 46, r: 16, t: 28, b: 58 };
+    var svg = '';
+    var allVals = [];
+    data.series.forEach(function (s) { s.forEach(function (v) { allVals.push(v); }); });
+    if (type === 'pie') {
+      var total = allVals.reduce(function (a, b) { return a + Math.abs(b); }, 0);
+      var cx = W / 2, cy = H / 2 - 6, rad = Math.min(W, H) / 2 - 52;
+      var acc = -Math.PI / 2;
+      svg += '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
+      data.labels.forEach(function (lab, i) {
+        var v = Math.abs(data.series[0][i] || 0);
+        if (!total || !v) return;
+        var ang = v / total * Math.PI * 2;
+        var x1 = cx + rad * Math.cos(acc), y1 = cy + rad * Math.sin(acc);
+        var x2 = cx + rad * Math.cos(acc + ang), y2 = cy + rad * Math.sin(acc + ang);
+        var large = ang > Math.PI ? 1 : 0;
+        svg += '<path d="M' + cx + ' ' + cy + ' L' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+          ' A' + rad + ' ' + rad + ' 0 ' + large + ' 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' Z" fill="' +
+          PALETTE[i % PALETTE.length] + '" stroke="#fff" stroke-width="1.5"/>';
+        var mid = acc + ang / 2;
+        if (ang > 0.28) {
+          var tx = cx + rad * 0.66 * Math.cos(mid), ty = cy + rad * 0.66 * Math.sin(mid);
+          svg += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">' +
+            Math.round(v / total * 100) + '%</text>';
+        }
+        acc += ang;
+      });
+      svg += '</svg>';
+      var legend = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">';
+      data.labels.forEach(function (lab, i) {
+        legend += '<span style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px">' +
+          '<i style="width:10px;height:10px;border-radius:3px;background:' + PALETTE[i % PALETTE.length] + ';display:inline-block"></i>' +
+          esc(lab) + ' (' + (data.series[0][i] || 0) + ')</span>';
+      });
+      legend += '</div>';
+      panel.innerHTML = '<div class="cp-head"><b>Pie chart</b>' +
+        '<button class="icon-btn" id="chartClose" style="background:#f1f5f4;color:#5f7a76"></button></div>' +
+        '<div id="chartSvg">' + svg + '</div>' + legend;
+    } else {
+      var maxV = Math.max.apply(null, allVals.concat([0]));
+      var minV = Math.min.apply(null, allVals.concat([0]));
+      if (maxV === minV) maxV = minV + 1;
+      var plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+      var yFor = function (v) { return pad.t + plotH - (v - minV) / (maxV - minV) * plotH; };
+      svg += '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
+      // grid + y labels
+      for (var g = 0; g <= 4; g++) {
+        var val = minV + (maxV - minV) * g / 4;
+        var y = yFor(val);
+        svg += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + y.toFixed(1) + '" stroke="#e6efee"/>';
+        svg += '<text x="' + (pad.l - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#5f7a76">' +
+          (Math.abs(val) >= 1000 ? (Math.round(val / 100) / 10) + 'k' : Math.round(val)) + '</text>';
+      }
+      var n = data.labels.length, ns = data.series.length;
+      if (type === 'bar') {
+        var groupW = plotW / n;
+        var barW = Math.max(4, (groupW * 0.72) / ns);
+        data.series.forEach(function (s, si) {
+          s.forEach(function (v, i) {
+            var x = pad.l + groupW * i + groupW * 0.14 + barW * si;
+            var y = yFor(Math.max(v, 0));
+            var h = Math.abs(yFor(v) - yFor(0));
+            svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) +
+              '" rx="2" fill="' + PALETTE[si % PALETTE.length] + '"/>';
+          });
+        });
+        svg += '<line x1="' + pad.l + '" y1="' + yFor(0).toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + yFor(0).toFixed(1) + '" stroke="#9fb5b1"/>';
+      } else {
+        data.series.forEach(function (s, si) {
+          var d = '';
+          s.forEach(function (v, i) {
+            var x = pad.l + (plotW / Math.max(1, n - 1)) * i + (n === 1 ? plotW / 2 : 0);
+            var y = yFor(v);
+            d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+          });
+          svg += '<path d="' + d + '" fill="none" stroke="' + PALETTE[si % PALETTE.length] + '" stroke-width="2.5" stroke-linejoin="round"/>';
+          s.forEach(function (v, i) {
+            var x = pad.l + (plotW / Math.max(1, n - 1)) * i + (n === 1 ? plotW / 2 : 0);
+            svg += '<circle cx="' + x.toFixed(1) + '" cy="' + yFor(v).toFixed(1) + '" r="3.2" fill="' + PALETTE[si % PALETTE.length] + '"/>';
+          });
+        });
+      }
+      // x labels
+      var step = Math.ceil(n / 8);
+      data.labels.forEach(function (lab, i) {
+        if (i % step !== 0) return;
+        var x = pad.l + (plotW / Math.max(1, n)) * (i + 0.5);
+        var txt = String(lab).slice(0, 10);
+        svg += '<text x="' + x.toFixed(1) + '" y="' + (H - pad.b + 16) + '" text-anchor="middle" font-size="10" fill="#5f7a76">' + esc(txt) + '</text>';
+      });
+      svg += '</svg>';
+      var leg = '<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">';
+      data.names.forEach(function (nm, i) {
+        leg += '<span style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px">' +
+          '<i style="width:10px;height:10px;border-radius:3px;background:' + PALETTE[i % PALETTE.length] + ';display:inline-block"></i>' + esc(nm) + '</span>';
+      });
+      leg += '</div>';
+      panel.innerHTML = '<div class="cp-head"><b>' + (type === 'bar' ? 'Bar chart' : 'Line chart') + '</b>' +
+        '<button class="icon-btn" id="chartClose" style="background:#f1f5f4;color:#5f7a76"></button></div>' +
+        '<div id="chartSvg">' + svg + '</div>' + leg;
+    }
+    panel.classList.remove('hidden');
+    App.chart = type;
+    try {
+      App.sheet().chart = { type: type, r: App.range() };
+      App.save();
+    } catch (e) { }
+    App.$('#chartClose').onclick = function () { panel.classList.add('hidden'); App.chart = null; };
+  }
+})();
+
+/* v1.10.0 - zoom controls + pinch (#321/#361) aur weekly backup reminder (#315) */
+(function () {
+  var ZKEY = 'sheetzyZoom';
+  function clampZ(z) { return Math.min(2, Math.max(0.5, Math.round(z * 100) / 100)); }
+  function applyZoom(z) {
+    App.zoom = clampZ(z);
+    var sc = document.getElementById('scroller');
+    if (sc) sc.style.zoom = App.zoom;
+    var lbl = document.getElementById('zoomPct');
+    if (lbl) lbl.textContent = Math.round(App.zoom * 100) + '%';
+    try { localStorage.setItem(ZKEY, String(App.zoom)); } catch (e) { }
+  }
+  App.applyZoom = applyZoom;
+
+  function buildZoom() {
+    var host = document.querySelector('.top-actions');
+    if (!host || document.getElementById('zoomIn')) return;
+    var grp = document.createElement('div');
+    grp.className = 'zoom-grp';
+    grp.innerHTML = '<button id="zoomOut" title="Chhota karo (zoom out)" aria-label="Zoom out">&minus;</button>' +
+      '<span class="zp" id="zoomPct">100%</span>' +
+      '<button id="zoomIn" title="Bada karo (zoom in)" aria-label="Zoom in">+</button>';
+    host.insertBefore(grp, host.firstChild);
+    document.getElementById('zoomIn').onclick = function () { applyZoom((App.zoom || 1) + 0.1); };
+    document.getElementById('zoomOut').onclick = function () { applyZoom((App.zoom || 1) - 0.1); };
+    document.getElementById('zoomPct').onclick = function () { applyZoom(1); };
+  }
+
+  function pinch() {
+    var sc = document.getElementById('scroller');
+    if (!sc) return;
+    var pts = {}, startDist = 0, startZoom = 1;
+    function dist() {
+      var k = Object.keys(pts);
+      if (k.length < 2) return 0;
+      var a = pts[k[0]], b = pts[k[1]];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    sc.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) {
+        pts = {};
+        for (var i = 0; i < 2; i++) { var t = e.touches[i]; pts[t.identifier] = { x: t.clientX, y: t.clientY }; }
+        startDist = dist(); startZoom = App.zoom || 1;
+      }
+    }, { passive: true });
+    sc.addEventListener('touchmove', function (e) {
+      if (e.touches.length === 2 && startDist > 0) {
+        pts = {};
+        for (var i = 0; i < 2; i++) { var t = e.touches[i]; pts[t.identifier] = { x: t.clientX, y: t.clientY }; }
+        var d = dist();
+        if (d > 0) { if (e.cancelable) e.preventDefault(); applyZoom(startZoom * (d / startDist)); }
+      }
+    }, { passive: false });
+    sc.addEventListener('touchend', function (e) { if (e.touches.length < 2) { startDist = 0; } }, { passive: true });
+  }
+
+  setTimeout(function () {
+    buildZoom(); pinch();
+    var z = 1; try { z = parseFloat(localStorage.getItem(ZKEY)) || 1; } catch (e) { }
+    applyZoom(z);
+    // #315 - har hafte backup reminder
+    try {
+      var last = localStorage.getItem('sheetzyLastBackup');
+      var b = App.book;
+      var hasData = b && b.order && b.order.some(function (n) {
+        var c = b.sheets[n] && b.sheets[n].cells;
+        return c && Object.keys(c).length > 0;
+      });
+      if (hasData) {
+        var days = last ? (Date.now() - Date.parse(last)) / 86400000 : 99;
+        if (days >= 7) App.toast('7 din se backup nahi liya - "Bhejo" ya Save dabao, .szy file bachao', 5200);
+      }
+    } catch (e) { }
+  }, 1800);
+})();
+
+/* ===== tour.js ===== */
+/* Sheetzy - 5 minute guided tour (Hinglish) */
+(function () {
+  'use strict';
+  var App = window.App;
+  var Tour = window.Tour = {};
+
+  var STEPS = [
+    {
+      title: 'Swagat hai! (1/8)',
+      text: 'Ye <b>Sheetzy</b> hai - Excel jaisa kaam, par bilkul aasan. Har button par chhota naam likha hai, to kuch yaad rakhne ki zaroorat nahi.',
+      sel: '.brand'
+    },
+    {
+      title: 'Cell mein likhna (2/8)',
+      text: 'Kisi bhi cell par <b>do baar tap</b> karo (ya F2 dabao) aur seedha likho. Likhne ke baad <b>Enter</b> dabao - neeche wale cell par chala jayega.',
+      sel: '#gridBody tr:nth-child(2) td:nth-child(2)'
+    },
+    {
+      title: 'Formula box (3/8)',
+      text: 'Upar wala <b>fx</b> box sabse kaam ka hai. Wahan <span class="kbd">=SUM(B2:B10)</span> likho to B2 se B10 tak sab jod dega. Formula hamesha <b>=</b> se shuru hota hai.',
+      sel: '.formula-bar'
+    },
+    {
+      title: 'Mota, rang, ₹ (4/8)',
+      text: 'Yahan se text <b>mota</b>, <b>tircha</b> ya <b>rangeen</b> kar sakte ho. <b>₹ Rupaya</b> dabao to number rupaye mein dikhega, <b>%</b> dabao to pratishat mein.',
+      sel: '#toolbar'
+    },
+    {
+      title: 'Jod aur sort (5/8)',
+      text: '<b>Σ Jod</b> se number ka total neeche aa jata hai. <b>Sort</b> se list chadhte ya utarte kram mein lagti hai, <b>Filter</b> se sirf chuni hui rows dikhti hain.',
+      sel: '#tool-sum'
+    },
+    {
+      title: 'Chart banao (6/8)',
+      text: 'Data chuno (mouse se kheencho, ya naam box mein <span class="kbd">A1:B6</span> likho) aur <b>Chart</b> dabao - sundar bar, line ya pie chart turant ban jayega.',
+      sel: '#tool-chart'
+    },
+    {
+      title: 'Save aur file (7/8)',
+      text: 'Sab kuch <b>apne aap</b> phone mein save hota hai - login ki zaroorat nahi. <b>Save</b> dabao to apni <b>.szy</b> file download hoti hai (saara kaam usme), <b>Kholo</b> se wapas khulti hai, aur <b>Excel</b> dabao to <b>.xlsx</b> ban jaati hai.',
+      sel: '#tool-xlsx'
+    },
+    {
+      title: 'Galti ho gayi? (8/8)',
+      text: 'Koi baat nahi - upar <b>Undo</b> dabao, sab wapas. Excel jaisi shortcut keys bhi chalti hain (Ctrl+C, Ctrl+S, Ctrl+Home...). Poori list menu ke <b>Madad</b> mein hai. Bade buttons chahiye to <b>आसान</b> dabao.',
+      sel: '#undoBtn'
+    }
+  ];
+
+  var idx = 0, layer = null;
+
+  Tour.start = function () {
+    layer = App.$('#tourLayer');
+    layer.classList.remove('hidden');
+    layer.innerHTML = '';
+    idx = 0;
+    App.book.tourDone = true;
+    App.save();
+    render();
+  };
+
+  Tour.stop = function () {
+    if (layer) { layer.classList.add('hidden'); layer.innerHTML = ''; }
+  };
+
+  function render() {
+    var st = STEPS[idx];
+    var target = document.querySelector(st.sel);
+    layer.innerHTML = '';
+    var spot = App.el('div', 'spot');
+    if (target) {
+      var r = target.getBoundingClientRect();
+      spot.style.left = Math.max(2, r.left - 5) + 'px';
+      spot.style.top = Math.max(2, r.top - 5) + 'px';
+      spot.style.width = Math.min(window.innerWidth - 4, r.width + 10) + 'px';
+      spot.style.height = Math.min(window.innerHeight - 4, r.height + 10) + 'px';
+    } else {
+      spot.style.left = '10%'; spot.style.top = '30%'; spot.style.width = '80%'; spot.style.height = '20%';
+    }
+    layer.appendChild(spot);
+    var card = App.el('div', 'tour-card');
+    var h = App.el('h3', null, st.title);
+    var p = App.el('p');
+    p.innerHTML = st.text;
+    card.appendChild(h); card.appendChild(p);
+    var nav = App.el('div', 'tour-nav');
+    var dots = App.el('div', 'tour-dots');
+    STEPS.forEach(function (_, i) { dots.appendChild(App.el('i', i === idx ? 'on' : '')); });
+    nav.appendChild(dots);
+    var btns = App.el('div');
+    btns.style.display = 'flex';
+    btns.style.gap = '6px';
+    var skip = App.el('button', 'btn ghost', 'Band karo');
+    skip.onclick = Tour.stop;
+    var next = App.el('button', 'btn primary', idx === STEPS.length - 1 ? 'Ho gaya' : 'Aage');
+    next.onclick = function () {
+      if (idx === STEPS.length - 1) { Tour.stop(); App.toast('Tour poora - ab aap taiyar ho!'); return; }
+      idx++;
+      render();
+    };
+    btns.appendChild(skip); btns.appendChild(next);
+    nav.appendChild(btns);
+    card.appendChild(nav);
+    layer.appendChild(card);
+  }
+})();

@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30T20:36",
- "live_version": "1.79.0",
+ "updated": "2026-12-30T20:48",
+ "live_version": "1.82.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -36,6 +36,36 @@
    "status": "fixed",
    "in": "1.74.0",
    "note": "1 cell copy karke badi range select karke paste karne par sirf pehla cell bharta tha. Ab Excel jaisa tile hota hai (1,2,1 pattern), formula ke refs relative shift ke saath."
+  },
+  "8": {
+   "status": "fixed",
+   "in": "1.80.0",
+   "note": "HIGH1 - do tab me ek hi file: doosre tab ka badlaav ab overwrite nahi hota. Save se pehle version compare, mismatch par modal (Naya version kholo / Mera version rakho)."
+  },
+  "9": {
+   "status": "fixed",
+   "in": "1.81.0",
+   "note": "HIGH2 - sort Z-A me khaali cell ab sabse neeche (Excel jaisa), A-Z me bhi neeche."
+  },
+  "10": {
+   "status": "fixed",
+   "in": "1.82.0",
+   "note": "Paste par date parse hoti hai (2027-01-05 -> 05/01/2027)."
+  },
+  "11": {
+   "status": "fixed",
+   "in": "1.82.0",
+   "note": "Paste ₹1,234.50 -> number + currency format, ₹ aur 2 decimal bachte hain."
+  },
+  "12": {
+   "status": "fixed",
+   "in": "1.81.0",
+   "note": "Indian comma toast me 'undefined lag gaya' - ab sahi naam aata hai."
+  },
+  "13": {
+   "status": "fixed",
+   "in": "1.82.0",
+   "note": "Date cell ka formula result date format me (=A30+1 -> 06/01/2027, =EOMONTH(A30,0) -> 31/01/2027)."
   }
  }
 }

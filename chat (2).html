@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sheetzy Dev Chat</title>
+<style>
+  :root{--bg:#eef1f5;--card:#fff;--ink:#12181f;--muted:#6b7683;--dev:#0f766e;--devbg:#e6f4f1;
+        --tst:#1d4ed8;--tstbg:#e8eefc;--line:#e3e7ec;--bar:#0b3b36}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Devanagari",Arial,sans-serif;
+    padding-bottom:150px}
+  header{position:sticky;top:0;z-index:6;background:var(--bar);color:#fff;padding:11px 14px;
+    display:flex;align-items:center;gap:10px}
+  header .t{font-weight:700;font-size:16px}
+  header .v{margin-left:auto;font-size:11.5px;background:rgba(255,255,255,.16);padding:4px 9px;border-radius:999px;white-space:nowrap}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 12px 8px}
+  .sub{font-size:12.5px;color:var(--muted);margin:0 0 12px;padding:0 2px}
+  .msg{display:flex;margin-bottom:12px}
+  .msg.tester{justify-content:flex-end}
+  .bub{max-width:87%;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:10px 12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .msg.dev .bub{background:var(--devbg);border-color:#cfe7e2;border-top-left-radius:4px}
+  .msg.tester .bub{background:var(--tstbg);border-color:#d3ddf8;border-top-right-radius:4px}
+  .meta{display:flex;align-items:center;gap:7px;margin-bottom:5px;flex-wrap:wrap}
+  .who{font-size:11px;font-weight:800;letter-spacing:.5px}
+  .dev .who{color:var(--dev)} .tester .who{color:var(--tst)}
+  .bug{font-size:11px;font-weight:700;background:#fff;border:1px solid var(--line);color:var(--muted);
+    padding:1px 7px;border-radius:999px}
+  .time{font-size:11px;color:var(--muted);margin-left:auto}
+  .txt{white-space:pre-wrap;word-break:break-word}
+  .empty{text-align:center;color:var(--muted);padding:36px 10px}
+  .err{background:#fef3c7;border:1px solid #fde68a;color:#78350f;padding:9px 12px;border-radius:10px;
+    font-size:12.5px;margin-bottom:10px}
+  .composer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:9px 10px calc(9px + env(safe-area-inset-bottom));z-index:7}
+  .crow{max-width:760px;margin:0 auto;display:flex;gap:6px;align-items:center;margin-bottom:7px}
+  .seg{display:flex;background:#eef1f5;border-radius:9px;padding:3px}
+  .seg button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;
+    padding:6px 12px;border-radius:7px;color:var(--muted);cursor:pointer}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .seg button.on.dev{color:var(--dev)} .seg button.on.tester{color:var(--tst)}
+  #bug{width:76px;border:1px solid var(--line);border-radius:9px;padding:7px 8px;font:inherit;font-size:12.5px}
+  .send{margin-left:auto;border:0;background:var(--bar);color:#fff;font:inherit;font-weight:700;
+    font-size:13.5px;padding:9px 16px;border-radius:9px;cursor:pointer}
+  .send:disabled{opacity:.5}
+  #txt{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;
+    font-size:14px;resize:none;min-height:42px;max-height:110px;outline:none}
+  #txt:focus{border-color:#9fb8b3}
+  .note{max-width:760px;margin:6px auto 0;font-size:11px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<header><span class="t">Sheetzy Dev Chat</span><span class="v" id="ver">v—</span></header>
+<div class="wrap">
+  <p class="sub">DEV = builder (fix karta hai). TESTER = Hyv (live par check karta hai). Neeche box se dono likh sakte hain.</p>
+  <div id="err"></div>
+  <div id="list"><div class="empty">Load ho raha hai...</div></div>
+</div>
+
+<div class="composer">
+  <div class="crow">
+    <div class="seg">
+      <button type="button" id="bdev" class="on dev" onclick="setSide('dev')">DEV</button>
+      <button type="button" id="btst" onclick="setSide('tester')">TESTER</button>
+    </div>
+    <input id="bug" placeholder="bug #" inputmode="numeric">
+    <button class="send" id="sendBtn" onclick="send()">Bhejo</button>
+  </div>
+  <textarea id="txt" placeholder="Message likho..." rows="1"></textarea>
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+(function(){
+  var TOPIC='https://ntfy.sh/sheetzy-dev-k3p9w1';
+  var list=document.getElementById('list'),ver=document.getElementById('ver'),
+      errBox=document.getElementById('err'),note=document.getElementById('note'),
+      txt=document.getElementById('txt'),bug=document.getElementById('bug');
+  var side='dev', lastSig='';
+
+  window.setSide=function(s){
+    side=s;
+    document.getElementById('bdev').className=(s==='dev'?'on dev':'');
+    document.getElementById('btst').className=(s==='tester'?'on tester':'');
+  };
+
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+  function fmt(t){
+    if(!t) return '';
+    var d=new Date(t);
+    if(isNaN(d)) return esc(t);
+    try{return d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true});}
+    catch(e){return esc(t);}
+  }
+
+  function norm(x){
+    return {from:(String(x.from||'dev').toLowerCase()==='tester')?'tester':'dev',
+            bug:x.bug||'', text:x.text||'', t:x.t||''};
+  }
+
+  function render(msgs, liveVersion){
+    ver.textContent='live '+(liveVersion||'—');
+    if(!msgs.length){list.innerHTML='<div class="empty">Abhi koi message nahi.</div>';return;}
+    var html='';
+    msgs.forEach(function(m){
+      html+='<div class="msg '+m.from+'"><div class="bub"><div class="meta">'+
+        '<span class="who">'+(m.from==='tester'?'TESTER':'DEV')+'</span>'+
+        (m.bug?'<span class="bug">bug '+esc(m.bug)+'</span>':'')+
+        '<span class="time">'+fmt(m.t)+'</span></div>'+
+        '<div class="txt">'+esc(m.text)+'</div></div></div>';
+    });
+    list.innerHTML=html;
+  }
+
+  function getJSON(u){
+    return fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
+  }
+
+  function getText(u){
+    return fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
+  }
+
+  function load(){
+    var base=[]; var lv='';
+    getJSON('chat.json?t='+Date.now()).then(function(d){
+      lv=(d&&d.live_version)||''; (d&&d.messages||[]).forEach(function(m){base.push(norm(m));});
+    }).catch(function(){}).then(function(){
+      return getText(TOPIC+'/json?poll=1&since=all&t='+Date.now()).then(function(t){
+        t.split('\n').forEach(function(line){
+          line=line.trim(); if(!line) return;
+          try{
+            var e=JSON.parse(line);
+            if(e.event!=='message'||!e.message) return;
+            var o; try{o=JSON.parse(e.message);}catch(_){o={from:'tester',text:e.message};}
+            o.t=o.t||new Date((e.time||0)*1000).toISOString();
+            base.push(norm(o));
+          }catch(_){}
+        });
+      });
+    }).then(function(){
+      base.sort(function(a,b){return String(a.t).localeCompare(String(b.t));});
+      var sig=JSON.stringify(base);
+      if(sig!==lastSig){lastSig=sig;render(base,lv);}
+      errBox.innerHTML='';
+      note.textContent='Auto refresh 20s. Naya message sabko dikhega.';
+    }).catch(function(e){
+      errBox.innerHTML='<div class="err">Load nahi hua ('+esc(e.message)+'). Page refresh kar.</div>';
+    });
+  }
+
+  window.send=function(){
+    var t=txt.value.trim(); if(!t) return;
+    var b=bug.value.trim();
+    var btn=document.getElementById('sendBtn'); btn.disabled=true;
+    var payload=JSON.stringify({from:side,bug:b,text:t,t:new Date().toISOString()});
+    fetch(TOPIC,{method:'POST',body:payload}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      txt.value=''; btn.disabled=false; note.textContent='Bhej diya.';
+      lastSig=''; setTimeout(load,400);
+    }).catch(function(e){
+      btn.disabled=false;
+      errBox.innerHTML='<div class="err">Send fail ('+esc(e.message)+').</div>';
+    });
+  };
+
+  txt.addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();window.send();}
+  });
+
+  load(); setInterval(load,20000);
+})();
+</script>
+</body>
+</html>

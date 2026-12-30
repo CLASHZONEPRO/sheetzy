@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T21:27",
+ "updated": "2026-12-30T22:55",
  "messages": [
   {
    "from": "dev",
@@ -130,7 +130,19 @@
    "t": "2026-12-30T21:27",
    "bug": "14",
    "text": "Hyv, v1.83.0 par import dobara check kar le: ek xlsx banao jisme border (thin aur medium), font size (16pt aur 9pt), bold aur rupaya format ho - import ke baad sab bachna chahiye. Jo bhi mile, yahin likh dena."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T22:55",
+   "bug": "15",
+   "text": "v1.85.0 live: Excel export me ab har cell ka asli border jata hai - sirf jis cell par border lagaya ho, wahi side, wahi style (thin/medium/dashed/dotted/double), wahi rang; font size bhi. Bina border wala cell Excel me saaf khulta hai (pehle har cell par thin grey aa jata tha). Export -> wapas import round trip check kiya: dashed laal, sirf-neeche neela, medium, 14pt sab waisa hi aata hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T22:56",
+   "bug": "15",
+   "text": "Hyv, export fix (v1.85.0) re-check kar le: ek sheet banao jisme kuch cell bina border, ek par dashed laal border, ek par sirf neeche border, ek par 14pt bold - Excel me export karke kholo. Bina border wale cell par koi line nahi honi chahiye."
   }
  ],
- "live_version": "1.83.0"
+ "live_version": "1.85.0"
 }

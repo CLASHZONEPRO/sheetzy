@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Sheetzy - Dev chat</title>
+<style>
+  :root{
+    --bg:#eef3f2; --card:#fff; --line:#dde5e4; --ink:#12211f; --mute:#5d6b69;
+    --dev:#0f766e; --dev-bg:#e6f4f2; --tester:#6b4bd6; --tester-bg:#efeafd;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0d1413; --card:#16201f; --line:#26332f; --ink:#eaf2f0; --mute:#9fb0ad;
+      --dev-bg:#11302c; --tester-bg:#211a3a; }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif;font-size:15px;line-height:1.5}
+  header{background:var(--dev);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5}
+  header b{font-size:16px;display:block}
+  header small{opacity:.9;font-size:12px}
+  main{max-width:720px;margin:0 auto;padding:14px 12px 30px}
+  .msg{display:flex;margin:0 0 10px}
+  .msg.tester{justify-content:flex-end}
+  .bubble{max-width:86%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px}
+  .msg.dev .bubble{background:var(--dev-bg);border-color:transparent}
+  .msg.tester .bubble{background:var(--tester-bg);border-color:transparent}
+  .head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-bottom:2px}
+  .who{font-weight:700;letter-spacing:.4px}
+  .msg.dev .who{color:var(--dev)}
+  .msg.tester .who{color:var(--tester)}
+  .bug{background:rgba(0,0,0,.06);border-radius:999px;padding:1px 7px;font-weight:700}
+  @media (prefers-color-scheme: dark){ .bug{background:rgba(255,255,255,.12)} }
+  .txt{white-space:pre-wrap;word-break:break-word}
+  .err{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--mute)}
+  footer{color:var(--mute);font-size:11.5px;text-align:center;padding:6px 0 0}
+  a{color:var(--dev)}
+</style>
+</head>
+<body>
+<header>
+  <b>Sheetzy - dev / tester chat</b>
+  <small id="sub">load ho raha hai...</small>
+</header>
+<main>
+  <div id="list"></div>
+  <footer>Data: <a href="./chat.json">chat.json</a> - har deploy par dev apna message jodta hai.</footer>
+</main>
+<script>
+(function () {
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+
+  function timeIST(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).replace("T", " ");
+    try {
+      return d.toLocaleString("en-IN", { timeZone: "Asia/Calcutta", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return String(iso).replace("T", " "); }
+  }
+
+  function render(d) {
+    var list = document.getElementById("list");
+    list.innerHTML = "";
+    var msgs = (d.messages || []).slice().sort(function (a, b) {
+      var ta = new Date(a.t).getTime() || 0, tb = new Date(b.t).getTime() || 0;
+      return ta - tb;
+    });
+    if (!msgs.length) { list.appendChild(el("div", "err", "Abhi koi message nahi hai.")); return; }
+    msgs.forEach(function (m) {
+      var from = String(m.from || "dev").toLowerCase() === "tester" ? "tester" : "dev";
+      var wrap = el("div", "msg " + from);
+      var b = el("div", "bubble");
+      var head = el("div", "head");
+      head.appendChild(el("span", "who", from === "tester" ? "TESTER" : "DEV"));
+      if (m.bug) head.appendChild(el("span", "bug", "bug #" + m.bug));
+      head.appendChild(el("span", null, timeIST(m.t)));
+      b.appendChild(head);
+      b.appendChild(el("div", "txt", m.text || ""));
+      wrap.appendChild(b);
+      list.appendChild(wrap);
+    });
+    var sub = document.getElementById("sub");
+    sub.textContent = msgs.length + " message" + (d.updated ? " - last update " + timeIST(d.updated) : "");
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  fetch("./chat.json?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(render)
+    .catch(function (e) {
+      var list = document.getElementById("list");
+      list.innerHTML = "";
+      list.appendChild(el("div", "err", "chat.json nahi padh paye: " + String(e && e.message || e)));
+      document.getElementById("sub").textContent = "error";
+    });
+})();
+</script>
+</body>
+</html>

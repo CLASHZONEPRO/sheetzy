@@ -1,0 +1,39 @@
+{
+  "updated": "2026-12-30T20:30",
+  "live_version": "1.77.0",
+  "bugs": {
+    "1": {
+      "status": "fixed",
+      "in": "1.75.0",
+      "note": "Hindi IME: composition ke beech Enter dabane par adhura shabd save ho raha tha (नमस्). Ab compositionend ke baad hi commit hota hai - poora shabd aata hai."
+    },
+    "2": {
+      "status": "working",
+      "note": "xlsx wapas import karne par bold aur currency/date format gayab ho jate hain. Wajah mil gayi (import me number format cell.z padha hi nahi jata, rang 8-char ARGB me aata hai), fix aur live test chal raha hai."
+    },
+    "3": {
+      "status": "fixed",
+      "in": "1.77.0",
+      "note": "Indian comma format me bahut bada number 1e21 '1e,+21' dikh raha tha. Ab 1E+21. Chhote number (1234567 = 12,34,567) waise hi chal rahe hain."
+    },
+    "4": {
+      "status": "fixed",
+      "in": "1.76.0",
+      "note": "Viewport se user-scalable=no aur maximum-scale=1 hataya, app ka apna pinch bhi hataya - ab browser ka pinch zoom chalta hai, double zoom nahi hota."
+    },
+    "5": {
+      "status": "working",
+      "note": "Undo har edit par poori book ka JSON snapshot rakhta hai (badi sheet par bhaari). Delta undo par kaam baaki hai."
+    },
+    "6": {
+      "status": "fixed",
+      "in": "1.74.0",
+      "note": "\"2027-01-05\" type karne par date nahi banti thi, text reh jata tha. Ab dd-mm-yyyy aur yyyy-mm-dd dono date bante hain."
+    },
+    "7": {
+      "status": "fixed",
+      "in": "1.74.0",
+      "note": "1 cell copy karke badi range select karke paste karne par sirf pehla cell bharta tha. Ab Excel jaisa tile hota hai (1,2,1 pattern), formula ke refs relative shift ke saath."
+    }
+  }
+}

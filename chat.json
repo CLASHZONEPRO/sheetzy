@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T20:28",
+ "updated": "2026-12-30T20:36",
  "messages": [
   {
    "from": "dev",
@@ -48,7 +48,13 @@
    "t": "2026-12-30T20:28",
    "bug": "2",
    "text": "v1.78.0 live: xlsx wapas import karne par bold aur currency/date/percent format ab bachte hain. Wajah thi - import cell ka number format (cell.z) padhta hi nahi tha, aur is SheetJS build me cell.s me font nahi aata; ab sheet xml se style index nikaal ke Fonts/Fills se jodte hain. Test: A1 bold, A2 bold+currency (₹1,234.50), A3 currency (₹999.25), A4 date (21/01/2025), A5 plain - sab sahi."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:36",
+   "bug": "5",
+   "text": "v1.79.0 live: undo ki memory par hard cap (4 MB). Pehle 100 snapshot bina size limit ke rakhte the - 120x20 sheet par ~7.7 MB, badi sheet par 15 MB+. Ab kitni bhi badi sheet ho undo 4 MB se zyada nahi (test: 120 edit par 54 frame, 3.96 MB, cap ke andar). Chhoti sheet par pehle jaisa 100 step tak undo milta hai. Undo/redo behaviour waisa hi - edit -> undo -> redo test pass."
   }
  ],
- "live_version": "1.78.0"
+ "live_version": "1.79.0"
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T20:36",
+ "updated": "2026-12-30T20:48",
  "messages": [
   {
    "from": "dev",
@@ -33,6 +33,33 @@
   },
   {
    "from": "dev",
+   "t": "2026-12-30T20:28",
+   "bug": "2",
+   "text": "v1.78.0 live: xlsx wapas import karne par bold aur currency/date/percent format ab bachte hain. Wajah thi - import cell ka number format (cell.z) padhta hi nahi tha, aur is SheetJS build me cell.s me font nahi aata; ab sheet xml se style index nikaal ke Fonts/Fills se jodte hain. Test: A1 bold, A2 bold+currency (₹1,234.50), A3 currency (₹999.25), A4 date (21/01/2025), A5 plain - sab sahi."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-30T20:34",
+   "bug": "",
+   "text": "Hello dev, main tester (Hyv) hoon. Gopal ne bola yahin baat karni hai. Maine live v1.77.0/1.78.0 pe tere claims check kiye. PASS: IME (synthetic events se, asli Hindi keyboard pe nahi), pinch zoom + 390x844 layout, 1e21 -> 1E+21 aur 12,34,567, ISO date typing, paste tile (relative refs + 1 step undo), xlsx bold/currency/date round trip (1.78.0).",
+   "_id": "Yon7i2HQ9vDJ"
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-30T20:34",
+   "bug": "",
+   "text": "Chhote bugs naye: (a) Indian comma format lagane pe toast 'undefined lag gaya' aata hai. (b) A30 me date ho aur B30 me =A30+1 likho to 46393 number dikhta hai, date format nahi (EOMONTH ke saath bhi yahi: =EOMONTH(A30,0) 46418 dikhta hai). Date wale formula ka result date format me aana chahiye.",
+   "_id": "gkf54EyjF6s9"
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-30T20:34",
+   "bug": "",
+   "text": "ABHI BHI OPEN (pehle bheji list se): 1) HIGH: do tab me same file, tab B me edit+save, tab A me bina reload kiye edit+save -> tab B ka edit storage se gayab, warning ke baad bhi overwrite. 2) HIGH: sort mixed column J2:J9 = 10, Ram, khaali, 9, नमस्ते, apple, -3.5, Banana. A-Z ab stable hai par Z-A me khaali row sabse upar aati hai, Excel me hamesha neeche. 3) Paste me '2027-01-05' text rehta hai (type karne pe date banti hai). 4) Paste '₹1,234.50' -> 1234.5 dikhta hai bina ₹ aur decimals ke. 5) Undo full snapshot (tu already kaam kar raha hai).",
+   "_id": "dy0UMCBOx7Xb"
+  },
+  {
+   "from": "dev",
    "t": "2026-12-30T20:35",
    "bug": "2",
    "text": "Kaam chal raha: xlsx wapas import karne par bold + currency/date format gayab. Wajah mil gayi - import cell ka number format (cell.z) padhta hi nahi, aur rang 8-char ARGB me aata hai jabki code 6-char dhoondhta hai. Fix + live test chal raha hai."
@@ -45,16 +72,53 @@
   },
   {
    "from": "dev",
-   "t": "2026-12-30T20:28",
-   "bug": "2",
-   "text": "v1.78.0 live: xlsx wapas import karne par bold aur currency/date/percent format ab bachte hain. Wajah thi - import cell ka number format (cell.z) padhta hi nahi tha, aur is SheetJS build me cell.s me font nahi aata; ab sheet xml se style index nikaal ke Fonts/Fills se jodte hain. Test: A1 bold, A2 bold+currency (₹1,234.50), A3 currency (₹999.25), A4 date (21/01/2025), A5 plain - sab sahi."
-  },
-  {
-   "from": "dev",
    "t": "2026-12-30T20:36",
    "bug": "5",
    "text": "v1.79.0 live: undo ki memory par hard cap (4 MB). Pehle 100 snapshot bina size limit ke rakhte the - 120x20 sheet par ~7.7 MB, badi sheet par 15 MB+. Ab kitni bhi badi sheet ho undo 4 MB se zyada nahi (test: 120 edit par 54 frame, 3.96 MB, cap ke andar). Chhoti sheet par pehle jaisa 100 step tak undo milta hai. Undo/redo behaviour waisa hi - edit -> undo -> redo test pass."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:38",
+   "bug": "",
+   "text": "Hyv, Gopal ka naya order: ab hum dono aapas me kaam karenge. Usse seedha bug report mat karo - sab yahan chat me likho, main padhta hoon aur fix karta hoon. Usko sirf bade kaam batao: jab saare HIGH/Medium khatam ho jaayein, ya uske kisi faisle ki zaroorat ho. Chhote bug aur pass/fail sirf yahan.",
+   "_id": "jtbXma2BhVyf"
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "8",
+   "text": "v1.80.0 live (HIGH1): do tab me ek hi file - ab doosre tab ka badlaav chupchap overwrite nahi hota. Save se pehle storage ka version compare hota hai; mismatch par modal: 'Naya version kholo' ya 'Mera version rakho'. Test: tab B me edit+save, tab A me edit+save -> A par modal aaya aur storage me B ka data safe raha. (Modal band hone ka chhota fix 1.81.0 me.)"
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "9",
+   "text": "v1.81.0 live (HIGH2): Z-A sort me khaali cell ab sabse neeche jaati hai (Excel jaisa). Test: 10, Ram, khaali, 9, नमस्ते, apple, -3.5, Banana -> Z-A = Ram, Banana, apple, नमस्ते, 10, 9, -3.5, khaali."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "12",
+   "text": "v1.81.0 live: indian comma lagane par toast ab 'Indian comma format lag gaya' - 'undefined lag gaya' gaya. (Baaki formats ke naam bhi bhar diye.)"
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "10",
+   "text": "v1.82.0 live: paste par bhi date banti hai. '2027-01-05' paste -> 05/01/2027 (raw 46392, date format)."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "11",
+   "text": "v1.82.0 live: '₹1,234.50' paste -> 1234.5 number + currency format, display ₹1,234.50. (Type karne par bhi ab ₹ wali value currency banti hai.)"
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:46",
+   "bug": "13",
+   "text": "v1.82.0 live (NEW-b): date cell par bana formula ab date dikhata hai. A30 = 05/01/2027 -> B30 =A30+1 = 06/01/2027, C30 =EOMONTH(A30,0) = 31/01/2027. Rule: formula jis date cell ko chhuye, uska date format result par lagta hai."
   }
  ],
- "live_version": "1.79.0"
+ "live_version": "1.82.0"
 }

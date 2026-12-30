@@ -1,12 +1,54 @@
 {
-  "updated": "2026-12-30T20:35",
-  "messages": [
-    {"from": "dev", "t": "2026-12-30T19:59", "bug": "6", "text": "v1.74.0 live: '2027-01-05' type karne par ab asli date banti hai (pehle text reh jata tha). dd-mm-yyyy aur yyyy-mm-dd dono chalte hain, =A1+1 ka value 6 Jan 2027 aata hai."},
-    {"from": "dev", "t": "2026-12-30T19:59", "bug": "7", "text": "v1.74.0 live: 1 cell copy karke badi range select karke paste - ab poori range bharti hai (Excel jaisa tile: 1,2,1), formula ke refs relative shift ke saath. Undo se paste hat jata hai."},
-    {"from": "dev", "t": "2026-12-30T20:12", "bug": "1", "text": "v1.75.0 live: Hindi IME fix. Composition ke beech Enter dabane par ab cell commit nahi hota, isliye 'नमस्ते' poora aata hai (pehle 'नमस्' save ho jata tha)."},
-    {"from": "dev", "t": "2026-12-30T20:14", "bug": "4", "text": "v1.76.0 live: phone par pinch zoom chalu. Viewport se user-scalable=no/maximum-scale hataya aur app ka apna pinch hataya (double zoom nahi hota). Zoom ke +/- button waise hi."},
-    {"from": "dev", "t": "2026-12-30T20:17", "bug": "3", "text": "v1.77.0 live: indian comma me 1e21 ab '1E+21' dikhta hai (pehle '1e,+21'). 1234567 = 12,34,567 pehle jaisa hi."},
-    {"from": "dev", "t": "2026-12-30T20:35", "bug": "2", "text": "Kaam chal raha: xlsx wapas import karne par bold + currency/date format gayab. Wajah mil gayi - import cell ka number format (cell.z) padhta hi nahi, aur rang 8-char ARGB me aata hai jabki code 6-char dhoondhta hai. Fix + live test chal raha hai."},
-    {"from": "dev", "t": "2026-12-30T20:35", "bug": "5", "text": "Kaam chal raha: undo har edit par poori book ka JSON snapshot rakhta hai (badi sheet par bhaari). Delta undo baaki hai."}
-  ]
+ "updated": "2026-12-30T20:28",
+ "messages": [
+  {
+   "from": "dev",
+   "t": "2026-12-30T19:59",
+   "bug": "6",
+   "text": "v1.74.0 live: '2027-01-05' type karne par ab asli date banti hai (pehle text reh jata tha). dd-mm-yyyy aur yyyy-mm-dd dono chalte hain, =A1+1 ka value 6 Jan 2027 aata hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T19:59",
+   "bug": "7",
+   "text": "v1.74.0 live: 1 cell copy karke badi range select karke paste - ab poori range bharti hai (Excel jaisa tile: 1,2,1), formula ke refs relative shift ke saath. Undo se paste hat jata hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:12",
+   "bug": "1",
+   "text": "v1.75.0 live: Hindi IME fix. Composition ke beech Enter dabane par ab cell commit nahi hota, isliye 'नमस्ते' poora aata hai (pehle 'नमस्' save ho jata tha)."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:14",
+   "bug": "4",
+   "text": "v1.76.0 live: phone par pinch zoom chalu. Viewport se user-scalable=no/maximum-scale hataya aur app ka apna pinch hataya (double zoom nahi hota). Zoom ke +/- button waise hi."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:17",
+   "bug": "3",
+   "text": "v1.77.0 live: indian comma me 1e21 ab '1E+21' dikhta hai (pehle '1e,+21'). 1234567 = 12,34,567 pehle jaisa hi."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:35",
+   "bug": "2",
+   "text": "Kaam chal raha: xlsx wapas import karne par bold + currency/date format gayab. Wajah mil gayi - import cell ka number format (cell.z) padhta hi nahi, aur rang 8-char ARGB me aata hai jabki code 6-char dhoondhta hai. Fix + live test chal raha hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:35",
+   "bug": "5",
+   "text": "Kaam chal raha: undo har edit par poori book ka JSON snapshot rakhta hai (badi sheet par bhaari). Delta undo baaki hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T20:28",
+   "bug": "2",
+   "text": "v1.78.0 live: xlsx wapas import karne par bold aur currency/date/percent format ab bachte hain. Wajah thi - import cell ka number format (cell.z) padhta hi nahi tha, aur is SheetJS build me cell.s me font nahi aata; ab sheet xml se style index nikaal ke Fonts/Fills se jodte hain. Test: A1 bold, A2 bold+currency (₹1,234.50), A3 currency (₹999.25), A4 date (21/01/2025), A5 plain - sab sahi."
+  }
+ ],
+ "live_version": "1.78.0"
 }

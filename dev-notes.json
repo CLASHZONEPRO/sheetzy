@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30T21:25",
- "live_version": "1.83.0",
+ "updated": "2026-12-30T22:55",
+ "live_version": "1.85.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -71,6 +71,11 @@
    "status": "fixed",
    "in": "1.83.0",
    "note": "xlsx import me cell ka border (thin/medium/dashed/dotted/double + rang) aur font size (default 11pt se alag ho to) ab wapas aata hai. Sheet xml ke style index se border aur size padhte hain (library ka Styles.Borders khaali aata hai, isliye styles.xml khud parse kiya)."
+  },
+  "15": {
+   "status": "fixed",
+   "in": "1.85.0",
+   "note": "Excel export har cell par chaaron taraf thin grey border likh deta tha aur app ka lagaya border (dashed/rang/sirf ek side) aata nahi tha. Ab export cell ke asli style se border likhta hai: side (top/bottom/left/right/outline/leftright/topbottom), style (thin/medium/dashed/dotted/double), rang, aur font size. Bina border wala cell bina border hi khulta hai."
   }
  }
 }

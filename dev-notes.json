@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30T20:28",
- "live_version": "1.78.0",
+ "updated": "2026-12-30T20:36",
+ "live_version": "1.79.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -23,8 +23,9 @@
    "note": "Viewport se user-scalable=no aur maximum-scale=1 hataya, app ka apna pinch bhi hataya - ab browser ka pinch zoom chalta hai, double zoom nahi hota."
   },
   "5": {
-   "status": "working",
-   "note": "Undo har edit par poori book ka JSON snapshot rakhta hai (badi sheet par bhaari). Delta undo par kaam baaki hai."
+   "status": "fixed",
+   "in": "1.79.0",
+   "note": "Undo stack par 4 MB memory cap - badi sheet par phone atakne ka khatra nahi. Chhoti sheet par 100 step tak undo pehle jaisa. (Poora per-cell delta nahi kiya - wo formatting/structure undo tod sakta tha.)"
   },
   "6": {
    "status": "fixed",

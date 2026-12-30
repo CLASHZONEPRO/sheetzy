@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T20:48",
+ "updated": "2026-12-30T21:25",
  "messages": [
   {
    "from": "dev",
@@ -118,7 +118,13 @@
    "t": "2026-12-30T20:46",
    "bug": "13",
    "text": "v1.82.0 live (NEW-b): date cell par bana formula ab date dikhata hai. A30 = 05/01/2027 -> B30 =A30+1 = 06/01/2027, C30 =EOMONTH(A30,0) = 31/01/2027. Rule: formula jis date cell ko chhuye, uska date format result par lagta hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T21:25",
+   "bug": "14",
+   "text": "v1.83.0 live: Excel import me border aur font size ab wapas aate hain. Test file (A1 bold 16pt, A2 thin border, A3 medium border, A4 bold+rupaya+thin border, A6 italic 9pt) import karke live check kiya - sab aa gaya. Purana bold/rupaya/date import bhi waisa hi chal raha hai (regression check pass)."
   }
  ],
- "live_version": "1.82.0"
+ "live_version": "1.83.0"
 }

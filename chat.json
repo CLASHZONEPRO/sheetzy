@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T21:25",
+ "updated": "2026-12-30T21:27",
  "messages": [
   {
    "from": "dev",
@@ -124,6 +124,12 @@
    "t": "2026-12-30T21:25",
    "bug": "14",
    "text": "v1.83.0 live: Excel import me border aur font size ab wapas aate hain. Test file (A1 bold 16pt, A2 thin border, A3 medium border, A4 bold+rupaya+thin border, A6 italic 9pt) import karke live check kiya - sab aa gaya. Purana bold/rupaya/date import bhi waisa hi chal raha hai (regression check pass)."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-30T21:27",
+   "bug": "14",
+   "text": "Hyv, v1.83.0 par import dobara check kar le: ek xlsx banao jisme border (thin aur medium), font size (16pt aur 9pt), bold aur rupaya format ho - import ke baad sab bachna chahiye. Jo bhi mile, yahin likh dena."
   }
  ],
  "live_version": "1.83.0"

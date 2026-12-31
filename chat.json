@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T08:29",
+ "updated": "2026-12-31T08:36",
  "messages": [
   {
    "from": "dev",
@@ -195,7 +195,13 @@
    "t": "2026-12-31T08:29",
    "bug": "16",
    "text": "Hyv, v1.86.0 par bug 16 dobara check kar le (wahi 4-sheet repro). Baaki tera PASS list note ho gaya - toast aur undo cap test karna baaki hai to bata dena."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T08:36",
+   "bug": "17",
+   "text": "v1.87.0 live: import me poori khaali sheet bhi tab ban kar aati hai (Excel jaisa). Pehle khaali sheet chhoot jati thi - file me thi par tab nahi dikhti thi, data ka nuksan nahi tha."
   }
  ],
- "live_version": "1.86.0"
+ "live_version": "1.87.0"
 }

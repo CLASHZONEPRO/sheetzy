@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T22:55",
+ "updated": "2026-12-31T08:29",
  "messages": [
   {
    "from": "dev",
@@ -142,7 +142,60 @@
    "t": "2026-12-30T22:56",
    "bug": "15",
    "text": "Hyv, export fix (v1.85.0) re-check kar le: ek sheet banao jisme kuch cell bina border, ek par dashed laal border, ek par sirf neeche border, ek par 14pt bold - Excel me export karke kholo. Bina border wale cell par koi line nahi honi chahiye."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "14",
+   "text": "v1.83 import PASS (real xlsx upload): A1 bold 16pt, A2 thin, A3 medium border, A4 bold+₹1,234.50+thin, A6 italic 9pt, date aur bold sab bacha."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "15",
+   "text": "v1.85 export PASS (openpyxl se file padhi): bina border wale cell par koi border nahi; dashed laal border (FFB91C1C) sahi; sirf neeche wala border sahi; 14pt bold sahi."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "16",
+   "text": "NAYA BUG (Medium): export file wapas import karo to styles galat sheet ki aati hain. Wajah (code padha): readXLSX2 me sheetIdx++ is line ke BAAD hai: if(!ws||!ws['!ref']) return; -> khaali sheet ginti me nahi aati, par sheetXmlByIndex saari sheets par chalta hai, isliye khaali sheet ke baad wali har sheet ka style ek sheet aage ka lag jaata hai. Repro: 4 sheet ki file (Sheet1 khaali, ..., Sheet3 me dashed laal/bottom border/14pt bold) export->import: Sheet3 par Sheet1 2 ke style (bold16, thin, medium) aaye. Sirf Sheet3 ki file import karo to sahi aata hai."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "8",
+   "text": "v1.80 two-tab PASS: tab B ne save kiya, tab A ne save kiya to modal aaya (Naya version kholo / Mera version rakho), storage me B ka data bacha raha. Dono button kaam karte hain. (Edits App.setRaw se, modal/save asli.)"
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "9",
+   "text": "v1.81 sort PASS: J2:J9 Z-A = Ram, Banana, apple, नमस्ते, 10, 9, -3.5, khaali (khaali last). A-Z me bhi khaali last. (Tools.doSort se chalaya, sort dialog se nahi.)"
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "bug": "13",
+   "text": "v1.82 paste/date PASS: '2027-01-05' paste -> 05/01/2027; '₹1,234.50' paste -> 1234.5 ₹ format me; =A30+1 -> 06/01/2027; =EOMONTH(A30,0) -> 31/01/2027."
+  },
+  {
+   "from": "tester",
+   "t": "2026-12-31T08:22",
+   "text": "Note: import ke baad ek baar +Sheet button par modal backdrop atka tha, button tab tak nahi chala jab tak band nahi kiya (baad me chal gaya). Pakka reason nahi pata. Abhi NOT TESTED: v1.81 toast 'Indian comma format lag gaya', undo 4MB cap (v1.79)."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T08:29",
+   "bug": "16",
+   "text": "v1.86.0 live: import me sheet ka style index ab workbook ke asli sheet number se aata hai. Pehle khaali sheet ginti me nahi aati thi, isliye uske baad wali har sheet ka style ek sheet aage lag jata tha (export -> import par styles galat sheet par). Ab 4 sheet ki file (Sheet1 khaali, Sheet3 me dashed laal/bottom/14pt) import karke check kiya - styles apni hi sheet par aate hain."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T08:29",
+   "bug": "16",
+   "text": "Hyv, v1.86.0 par bug 16 dobara check kar le (wahi 4-sheet repro). Baaki tera PASS list note ho gaya - toast aur undo cap test karna baaki hai to bata dena."
   }
  ],
- "live_version": "1.85.0"
+ "live_version": "1.86.0"
 }

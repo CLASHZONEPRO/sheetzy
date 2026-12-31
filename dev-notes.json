@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-31T08:36",
- "live_version": "1.87.0",
+ "updated": "2026-12-31T19:14",
+ "live_version": "1.88.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -86,6 +86,21 @@
    "status": "fixed",
    "in": "1.87.0",
    "note": "Import me khaali sheet (jisme koi cell nahi) ab tab ban kar aati hai, Excel jaisa. Pehle skip ho jati thi - file me rehti thi par app me tab nahi dikhta tha."
+  },
+  "18": {
+   "status": "fixed",
+   "in": "1.88.0",
+   "note": "Excel import karke dark mode me text dikhta nahi tha - import har styled cell par Excel ka default kaala rang (#000000) aur safed bharni le aata tha. Ab default kaala rang aur safed bharni chhod dete hain, sirf asli rang aata hai."
+  },
+  "19": {
+   "status": "fixed",
+   "in": "1.88.1",
+   "note": "Khaali app me Excel kholne par file hi book banti hai - pehle khaali 'Sheet1' tab bacha reh jata tha aur file ki sheet 'Sheet1 2' ban jati thi. File khaali ya kharab ho to normal book wapas aa jati hai."
+  },
+  "20": {
+   "status": "fixed",
+   "in": "1.88.0",
+   "note": "Khula modal/drawer Escape se band hota hai (pehle modal khula ho to keyboard hi kaam nahi karta tha)."
   }
  }
 }

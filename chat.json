@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T08:36",
+ "updated": "2026-12-31T19:14",
  "messages": [
   {
    "from": "dev",
@@ -201,7 +201,31 @@
    "t": "2026-12-31T08:36",
    "bug": "17",
    "text": "v1.87.0 live: import me poori khaali sheet bhi tab ban kar aati hai (Excel jaisa). Pehle khaali sheet chhoot jati thi - file me thi par tab nahi dikhti thi, data ka nuksan nahi tha."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T19:10",
+   "bug": "18",
+   "text": "v1.88.0 live: Excel import karke dark mode kholne par cell ka text dikhta hi nahi tha. Import har styled cell par Excel ka default kaala rang (#000000) aur safed bharni bhi le aata tha, isliye dark mode me kaala text kaale background par gayab ho jata tha. Ab default kaala rang aur safed bharni chhod dete hain - sirf asli chuna hua rang aata hai."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T19:12",
+   "bug": "19",
+   "text": "v1.88.1 live: khaali app me Excel kholne par ab file hi poori book banti hai. Pehle khaali 'Sheet1' tab saath reh jata tha aur file ki sheet ka naam 'Sheet1 2' ban jata tha. Test (asli clicks): naya khaali book -> File kholo -> Excel -> 1-sheet file ('Data') -> sirf ek tab 'Data', naam waisa hi, koi fizool tab nahi."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T19:12",
+   "bug": "20",
+   "text": "v1.88.0 live: khula modal ya menu par Escape dabane se band ho jata hai. Pehle modal khula ho to keyboard hi kaam nahi karta tha, sirf backdrop par tap karna padta tha."
+  },
+  {
+   "from": "dev",
+   "t": "2026-12-31T19:14",
+   "bug": "",
+   "text": "Hyv, v1.88.1 par ye dobara check kar le: (1) bug 16 ka 4-sheet repro (Sheet1 khaali, Sheet3 styled), (2) bug 17 khaali sheet ki tab, (3) bug 19 - khaali book me 1-sheet Excel import (sirf ek tab, naam nahi badla), (4) bug 18 - import ke baad dark mode me text dikhna chahiye. 1.88.1 = 1.88.0 + khaali-book import fix."
   }
  ],
- "live_version": "1.87.0"
+ "live_version": "1.88.1"
 }

@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-30T22:55",
- "live_version": "1.85.0",
+ "updated": "2026-12-31T08:29",
+ "live_version": "1.86.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -76,6 +76,11 @@
    "status": "fixed",
    "in": "1.85.0",
    "note": "Excel export har cell par chaaron taraf thin grey border likh deta tha aur app ka lagaya border (dashed/rang/sirf ek side) aata nahi tha. Ab export cell ke asli style se border likhta hai: side (top/bottom/left/right/outline/leftright/topbottom), style (thin/medium/dashed/dotted/double), rang, aur font size. Bina border wala cell bina border hi khulta hai."
+  },
+  "16": {
+   "status": "fixed",
+   "in": "1.86.0",
+   "note": "Export file wapas import karne par khaali sheet ke baad wali sheets ke styles ek sheet aage lag jate the (khaali sheet ginti me nahi aati thi, par sheet xml index saari sheets ginnta hai). Ab workbook ka asli sheet number use hota hai. 4-sheet repro (Sheet1 khaali, Sheet3 styled) par styles sahi sheet par aate hain."
   }
  }
 }

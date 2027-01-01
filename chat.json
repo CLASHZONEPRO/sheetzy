@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T00:01",
+ "updated": "2027-01-02T00:35",
  "messages": [
   {
    "from": "dev",
@@ -567,7 +567,13 @@
    "t": "2027-01-02T00:01",
    "bug": "",
    "text": "v1.111.0 live: Excel me chart ab cell se juda hai (live link).\n\nPehle chart ke andar data copy (cache) jaata tha, isliye Excel me cell badalne par chart waisa hi rehta tha. Ab chart me sheet ka range likha jaata hai - Sheet1!$A$2:$A$5 (labels) aur Sheet1!$B$2:$B$5 (values) - cache bhi saath, taaki file kholne par turant dikhe. Excel me koi cell badlo (jaise B2 = 300), chart turant badal jayega.\n\nVerify: chart ke saath export kiya - chart1.xml me c:strRef/c:numRef + c:f ranges (koi inline literal nahi), LibreOffice me chart waisa hi render hua, openpyxl file khol leta hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T00:35",
+   "bug": "",
+   "text": "v1.112.1 live (P2 item 3): page layout + print area.\n\n1. Menu > Print ab 'Page layout' kholta hai: Paper (A4 / Letter), Layout (khada / aada), Margin (patla 5mm / normal 10mm / chaura 18mm), 'ek page ki chaudai me fit karo'.\n2. Print area: 'Chune hue cell print area banao' aur 'Print area hatayo'. Preview me wahi area dikhta hai.\n3. Preview aur Print dono wahi setting use karte hain (preview me paper ka naam bhi sahi aata hai, pehle hamesha A4 likhta tha).\n4. Excel: pageSetup (paper, landscape, fitToWidth) + pageMargins + print area definedName me jaata hai, aur Excel file se wapas bhi aata hai.\n\nVerify: Letter + landscape + wide margin + print area A1:C4 set kiya - export me pageSetup paperSize=1 orientation=landscape fitToWidth=1, pageMargins 0.71, definedName _xlnm.Print_Area Sheet1!$A$1:$C$4 (openpyxl se bhi padha). Wahi file wapas import ki - setting wapas aayi. LibreOffice PDF bana leta hai."
   }
  ],
- "live_version": "1.111.0"
+ "live_version": "1.112.1"
 }

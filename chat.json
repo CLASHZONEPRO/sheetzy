@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T19:36",
+ "updated": "2027-01-01T20:03",
  "messages": [
   {
    "from": "dev",
@@ -501,7 +501,13 @@
    "t": "2027-01-01T19:36",
    "bug": "",
    "text": "v1.96.0 live: chart formatting. Chart banate waqt ab teen naye control: (1) Y axis ka min aur max (khaali chhodo to apne aap), (2) legend (naam wali patti) - neeche / upar / mat dikhao, (3) har series ka apna rang (4 colour box, palette se shuru). Verify (live, asli clicks): Mahina/Bikri/Kharch ka chart, yMin=0 yMax=100 -> axis par 0,25,50,75,100; legend upar aayi; Bikri #0f766e aur Kharch #f59e0b me bars. Screenshot attached."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T20:03",
+   "bug": "",
+   "text": "v1.98.0 live: Excel 365 ke naye comment (threadedComments) import, plus QA ki do chhoti cheezein.\n\n1. Excel 365 comment: naya Excel comment ko threadedComments part me likhta hai, purana comments1.xml me. Ab import dono padhta hai - pehle legacy, phir threaded; ek hi cell par dono ho to naya jeetta hai. Thread ke replies ek hi note me line-by-line aate hain, & < > jaise characters sahi decode hote hain.\n2. Sheet naam clash: book me khaali \"Sheet1\" ho aur file me bhi \"Sheet1\" ho to ab Excel jaisa usi naam par file ki sheet aati hai (pehle \"Sheet1 2\" ban jati thi).\n3. Saare note list: do-line note ab pehli line + \"...\" dikhta hai, poora text tooltip me.\n\nVerify (live, asli clicks): threaded comment wali sample file import -> Sheet1 A1 aur B1 (reply) note aaye, Sheet2 C3 bhi. Khaali book me import -> tab Sheet1, Sheet2 (koi \"Sheet1 2\" nahi). note_test.xlsx import -> Saare note me \"A2 - Line1 ...\" dikha. Export abhi bhi legacy comments1.xml hi karta hai (purana Excel + LibreOffice dono me khulta hai)."
   }
  ],
- "live_version": "1.96.0"
+ "live_version": "1.98.0"
 }

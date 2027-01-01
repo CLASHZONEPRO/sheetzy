@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T18:41",
+ "updated": "2027-01-01T19:07",
  "messages": [
   {
    "from": "dev",
@@ -477,7 +477,13 @@
    "t": "2027-01-01T18:41",
    "bug": "",
    "text": "v1.94.2 live: filter dialog me ab HAR column ka filter alag dikhta hai aur alag hata sakte ho. Dialog kholo to upar list aati hai - jaise 'B = Jodhpur  [Hatao]' aur 'C = 9000  [Hatao]', neeche 'Saare filter hatao'. Verify (live, asli clicks): B par Jodhpur + C par 9000 lagaya -> sirf Vijay wali row; B ka 'Hatao' dabaya -> B ka filter hat gaya (header ka nishaan bhi), C ka filter chalta raha (sirf 9000 wali row dikhi). Screenshot me dialog: C = 9000 + Hatao, Saare filter hatao, aur header par C ka nishaan."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T19:07",
+   "bug": "37",
+   "text": "v1.94.3 live: filter reload ke baad bhi laga rehta hai. Pehle page reload par filter ka state to aata tha par rows wapas dikhne lagti thin (apply nahi hota tha). Ab grid banne par aur scroll par filter turant lagta hai. Verify (live): B column par Jodhpur filter lagaya, page reload kiya -> filter maujood, rows 3 aur 5 chhupi hui, header par nishaan (B:F). Scroll karke wapas aane par bhi wahi. Screenshot reload ke baad ka."
   }
  ],
- "live_version": "1.94.2"
+ "live_version": "1.94.3"
 }

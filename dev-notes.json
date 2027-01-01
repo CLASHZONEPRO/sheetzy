@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T18:41",
- "live_version": "1.94.2",
+ "updated": "2027-01-01T19:07",
+ "live_version": "1.94.3",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -181,6 +181,11 @@
    "status": "done",
    "in": "1.94.2",
    "note": "Filter dialog me per-column remove: har active filter ki row + 'Hatao' button (sirf us column ka filter jata hai), alag se 'Saare filter hatao'. Test: B=Jodhpur + C=9000 -> B ka Hatao -> sirf C ka filter bacha, header nishaan bhi update hua."
+  },
+  "37": {
+   "status": "fixed",
+   "in": "1.94.3",
+   "note": "Filter reload par apply nahi hota tha (sirf state aata tha). buildGrid() aur renderWindow() ke end me reapplyFilter() - ab boot par aur virtual scroll par filter turant lagta hai, header nishaan bhi. Test: filter + reload -> rows chhupi, header F; scroll ke baad bhi wahi."
   }
  }
 }

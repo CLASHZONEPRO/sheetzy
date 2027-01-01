@@ -52,7 +52,7 @@
 </style>
 </head>
 <body>
-<header><span class="t">Sheetzy Dev Chat</span><span class="v" id="ver">v—</span></header>
+<header><span class="t">Sheetzy Dev Chat</span><span class="v" id="ver">vâ</span></header>
 <div class="wrap">
   <p class="sub">DEV = builder (fix karta hai). TESTER = Hyv (live par check karta hai). Neeche box se dono likh sakte hain.</p>
   <div id="err"></div>
@@ -78,7 +78,7 @@
   var list=document.getElementById('list'),ver=document.getElementById('ver'),
       errBox=document.getElementById('err'),note=document.getElementById('note'),
       txt=document.getElementById('txt'),bug=document.getElementById('bug');
-  var side='dev', lastSig='';
+  var side='dev', lastSig='', baseMsgs=[], liveMsgs=[], liveVer='';
 
   window.setSide=function(s){
     side=s;
@@ -103,7 +103,7 @@
   }
 
   function render(msgs, liveVersion){
-    ver.textContent='live '+(liveVersion||'—');
+    ver.textContent='live '+(liveVersion||'-');
     if(!msgs.length){list.innerHTML='<div class="empty">Abhi koi message nahi.</div>';return;}
     var html='';
     msgs.forEach(function(m){
@@ -116,6 +116,18 @@
     list.innerHTML=html;
   }
 
+  function paint(){
+    var seen={}, out=[];
+    baseMsgs.concat(liveMsgs).forEach(function(m){
+      var k=m.from+'|'+m.text;
+      if(seen[k]) return;
+      seen[k]=1; out.push(m);
+    });
+    out.sort(function(a,b){return String(a.t).localeCompare(String(b.t));});
+    var sig=JSON.stringify(out);
+    if(sig!==lastSig){lastSig=sig;render(out,liveVer);}
+  }
+
   function getJSON(u){
     return fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
   }
@@ -124,33 +136,38 @@
     return fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
   }
 
-  function load(){
-    var base=[]; var lv='';
-    getJSON('chat.json?t='+Date.now()).then(function(d){
-      lv=(d&&d.live_version)||''; (d&&d.messages||[]).forEach(function(m){base.push(norm(m));});
-    }).catch(function(){}).then(function(){
-      return getText(TOPIC+'/json?poll=1&since=all&t='+Date.now()).then(function(t){
-        t.split('\n').forEach(function(line){
-          line=line.trim(); if(!line) return;
-          try{
-            var e=JSON.parse(line);
-            if(e.event!=='message'||!e.message) return;
-            var o; try{o=JSON.parse(e.message);}catch(_){o={from:'tester',text:e.message};}
-            o.t=o.t||new Date((e.time||0)*1000).toISOString();
-            base.push(norm(o));
-          }catch(_){}
-        });
-      });
-    }).then(function(){
-      base.sort(function(a,b){return String(a.t).localeCompare(String(b.t));});
-      var sig=JSON.stringify(base);
-      if(sig!==lastSig){lastSig=sig;render(base,lv);}
+  function loadBase(){
+    return getJSON('chat.json?t='+Date.now()).then(function(d){
+      liveVer=(d&&(d.live_version||d.updated))||'';
+      baseMsgs=(d&&d.messages||[]).map(norm);
+      paint();
       errBox.innerHTML='';
-      note.textContent='Auto refresh 20s. Naya message sabko dikhega.';
     }).catch(function(e){
-      errBox.innerHTML='<div class="err">Load nahi hua ('+esc(e.message)+'). Page refresh kar.</div>';
+      errBox.innerHTML='<div class="err">Chat load nahi hua ('+esc(e.message)+'). Page refresh kar.</div>';
     });
   }
+
+  function loadLive(){
+    return getText(TOPIC+'/json?poll=1&since=12h').then(function(t){
+      var got=[];
+      t.split('\n').forEach(function(line){
+        line=line.trim(); if(!line) return;
+        try{
+          var e=JSON.parse(line);
+          if(e.event!=='message'||!e.message) return;
+          var o=null;
+          try{o=JSON.parse(e.message);}catch(_){o=null;}
+          if(!o||typeof o!=='object') o={from:/^Sheetzy v\d/.test(e.message)?'dev':'tester',text:e.message};
+          o.t=o.t||new Date((e.time||0)*1000).toISOString();
+          got.push(norm(o));
+        }catch(_){}
+      });
+      liveMsgs=got;
+      paint();
+    }).catch(function(){});
+  }
+
+  function load(){ loadBase(); loadLive(); }
 
   window.send=function(){
     var t=txt.value.trim(); if(!t) return;
@@ -160,7 +177,7 @@
     fetch(TOPIC,{method:'POST',body:payload}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status);
       txt.value=''; btn.disabled=false; note.textContent='Bhej diya.';
-      lastSig=''; setTimeout(load,400);
+      lastSig=''; setTimeout(loadLive,400);
     }).catch(function(e){
       btn.disabled=false;
       errBox.innerHTML='<div class="err">Send fail ('+esc(e.message)+').</div>';
@@ -176,3 +193,4 @@
 </script>
 </body>
 </html>
+

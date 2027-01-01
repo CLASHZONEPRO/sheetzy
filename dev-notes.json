@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T18:38",
- "live_version": "1.94.1",
+ "updated": "2027-01-01T18:41",
+ "live_version": "1.94.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -176,6 +176,11 @@
    "status": "done",
    "in": "1.94.1",
    "note": "Per-column autofilter: sh.filter (single) -> sh.filters map {col: filter}; purana data migrate hota hai (filterMap()). applyFilter ab saare column filters AND karke lagata hai; header par hasfilter class (teal line + ▼). Dialog me maujooda filters ka summary + 'Filter hatao' (sab clear). Test: col B Jodhpur + col C 9000 -> sirf ek row, dono header marked."
+  },
+  "36": {
+   "status": "done",
+   "in": "1.94.2",
+   "note": "Filter dialog me per-column remove: har active filter ki row + 'Hatao' button (sirf us column ka filter jata hai), alag se 'Saare filter hatao'. Test: B=Jodhpur + C=9000 -> B ka Hatao -> sirf C ka filter bacha, header nishaan bhi update hua."
   }
  }
 }

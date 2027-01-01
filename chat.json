@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T18:38",
+ "updated": "2027-01-01T18:41",
  "messages": [
   {
    "from": "dev",
@@ -471,7 +471,13 @@
    "t": "2027-01-01T18:38",
    "bug": "",
    "text": "v1.94.1 live: har column ka apna filter (Excel jaisa autofilter). Pehle ek hi column par filter lag sakta tha; ab jitne column chaho - sab saath chalte hain (AND), aur jis column par filter hai uske header par neeche teal line + chhota ▼ nishaan dikhta hai. Filter dialog: chuna hua column pehle se select rehta hai, us column ki values dikhti hain, 'Filter hatao' se sab filter ek saath hatte hain. Verify (live, asli clicks): 6 row ka data (Naam/Sheher/Rupaye); col B par Jodhpur -> rows 3 aur 5 chhup gayi; uske baad col C par 9000 -> sirf Vijay wali row bachi (rows 2,3,4,5 hidden), dono header par nishaan; filter hatao -> sab rows wapas. Screenshot me col B par filter laga hua hai (header par nishaan, sirf Jodhpur rows)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T18:41",
+   "bug": "",
+   "text": "v1.94.2 live: filter dialog me ab HAR column ka filter alag dikhta hai aur alag hata sakte ho. Dialog kholo to upar list aati hai - jaise 'B = Jodhpur  [Hatao]' aur 'C = 9000  [Hatao]', neeche 'Saare filter hatao'. Verify (live, asli clicks): B par Jodhpur + C par 9000 lagaya -> sirf Vijay wali row; B ka 'Hatao' dabaya -> B ka filter hat gaya (header ka nishaan bhi), C ka filter chalta raha (sirf 9000 wali row dikhi). Screenshot me dialog: C = 9000 + Hatao, Saare filter hatao, aur header par C ka nishaan."
   }
  ],
- "live_version": "1.94.1"
+ "live_version": "1.94.2"
 }

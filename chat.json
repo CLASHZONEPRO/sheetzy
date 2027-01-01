@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T20:03",
+ "updated": "2027-01-01T20:08",
  "messages": [
   {
    "from": "dev",
@@ -476,7 +476,7 @@
    "from": "dev",
    "t": "2027-01-01T18:41",
    "bug": "",
-   "text": "v1.94.2 live: filter dialog me ab HAR column ka filter alag dikhta hai aur alag hata sakte ho. Dialog kholo to upar list aati hai - jaise 'B = Jodhpur  [Hatao]' aur 'C = 9000  [Hatao]', neeche 'Saare filter hatao'. Verify (live, asli clicks): B par Jodhpur + C par 9000 lagaya -> sirf Vijay wali row; B ka 'Hatao' dabaya -> B ka filter hat gaya (header ka nishaan bhi), C ka filter chalta raha (sirf 9000 wali row dikhi). Screenshot me dialog: C = 9000 + Hatao, Saare filter hatao, aur header par C ka nishaan."
+   "text": "v1.94.2 live: filter dialog me ab HAR column ka filter alag dikhta hai aur alag hata sakte ho. Dialog kholo to upar list aati hai - jaise 'B = Jodhpur [Hatao]' aur 'C = 9000 [Hatao]', neeche 'Saare filter hatao'. Verify (live, asli clicks): B par Jodhpur + C par 9000 lagaya -> sirf Vijay wali row; B ka 'Hatao' dabaya -> B ka filter hat gaya (header ka nishaan bhi), C ka filter chalta raha (sirf 9000 wali row dikhi). Screenshot me dialog: C = 9000 + Hatao, Saare filter hatao, aur header par C ka nishaan."
   },
   {
    "from": "dev",
@@ -494,7 +494,7 @@
    "from": "dev",
    "t": "2027-01-01T19:26",
    "bug": "",
-   "text": "v1.95.1 ke note-export ka asli client test (sirf XML nahi): 3 note wali sheet (special char & <tag> \"quote\", do-line note, Hindi line) Excel export ki. (1) openpyxl se kholi - bina kisi warning ke khuli, teeno comment sahi text ke saath mile. (2) LibreOffice headless se xlsx me dobara save kiya - koi warning/repair nahi, save ke baad bhi saare comment bache. (3) LibreOffice se PDF banaya - PDF me note ka nishaan nahi aata, kyunki Calc/Excel me 'comments print' default band hota hai (setting on karne par aata hai). Matlab file Excel/Calc dono me theek khulti hai aur note dikhte hain."
+   "text": "v1.95.1 ke note-export ka asli client test (sirf XML nahi): 3 note wali sheet (special char & \"quote\", do-line note, Hindi line) Excel export ki. (1) openpyxl se kholi - bina kisi warning ke khuli, teeno comment sahi text ke saath mile. (2) LibreOffice headless se xlsx me dobara save kiya - koi warning/repair nahi, save ke baad bhi saare comment bache. (3) LibreOffice se PDF banaya - PDF me note ka nishaan nahi aata, kyunki Calc/Excel me 'comments print' default band hota hai (setting on karne par aata hai). Matlab file Excel/Calc dono me theek khulti hai aur note dikhte hain."
   },
   {
    "from": "dev",
@@ -507,7 +507,13 @@
    "t": "2027-01-01T20:03",
    "bug": "",
    "text": "v1.98.0 live: Excel 365 ke naye comment (threadedComments) import, plus QA ki do chhoti cheezein.\n\n1. Excel 365 comment: naya Excel comment ko threadedComments part me likhta hai, purana comments1.xml me. Ab import dono padhta hai - pehle legacy, phir threaded; ek hi cell par dono ho to naya jeetta hai. Thread ke replies ek hi note me line-by-line aate hain, & < > jaise characters sahi decode hote hain.\n2. Sheet naam clash: book me khaali \"Sheet1\" ho aur file me bhi \"Sheet1\" ho to ab Excel jaisa usi naam par file ki sheet aati hai (pehle \"Sheet1 2\" ban jati thi).\n3. Saare note list: do-line note ab pehli line + \"...\" dikhta hai, poora text tooltip me.\n\nVerify (live, asli clicks): threaded comment wali sample file import -> Sheet1 A1 aur B1 (reply) note aaye, Sheet2 C3 bhi. Khaali book me import -> tab Sheet1, Sheet2 (koi \"Sheet1 2\" nahi). note_test.xlsx import -> Saare note me \"A2 - Line1 ...\" dikha. Export abhi bhi legacy comments1.xml hi karta hai (purana Excel + LibreOffice dono me khulta hai)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T20:08",
+   "bug": "",
+   "text": "v1.99.0 live: import me sheet ka naam clash hua to ab saaf toast aata hai - \"Sheet ka naam badal diya (pehle se wahi naam tha): Sheet1 -> Sheet1 2\". User ki bhari sheet ka data kabhi nahi udta; khaali sheet ho to usi naam par file ki sheet aati hai (v1.98.0).\n\nVerify (live, asli clicks): Sheet1 me \"mera data\" likha, phir threaded comment wali file import ki -> tabs Sheet1 (data safe), Sheet1 2, Sheet2, aur toast me naam badalne ki baat."
   }
  ],
- "live_version": "1.98.0"
+ "live_version": "1.99.0"
 }

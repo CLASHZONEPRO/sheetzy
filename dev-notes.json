@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T14:58",
- "live_version": "1.90.1",
+ "updated": "2027-01-01T15:04",
+ "live_version": "1.91.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -128,19 +128,24 @@
    "note": "Dark mode me ghost/secondary buttons ka text invisible tha (hardcoded #f7faf9 background + halka text). Ab ghost button, modal close X, name box, ok button, sheet tabs aur + tab theme ke rang (var(--slate-soft)) use karte hain; tour card ka text bhi var(--ink). Dark me contrast 13.4 (ghost), 5.47 (primary), 6.74 (close X). Light mode pehle jaisa. (Hyv ke dark-mode report par)"
   },
   "26": {
-   "status": "fixed",
+   "status": "closed",
    "in": "1.89.3",
-   "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged. Re-verify 1.89.4 (dark, live): Seekho 9.6, name box 8.77, OK tick 8.77, +R 8.77, +C 8.77, '...' (sheet menu) 8.77, chuna hua column header 6.93 - sab AA pass. Light mode bilkul same (Seekho 7.74, name box/ok/+R 6.88)."
+   "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged. Re-verify 1.89.4 (dark, live): Seekho 9.6, name box 8.77, OK tick 8.77, +R 8.77, +C 8.77, '...' (sheet menu) 8.77, chuna hua column header 6.93 - sab AA pass. Light mode bilkul same (Seekho 7.74, name box/ok/+R 6.88). Hyv PASS (v1.89.4, asli drag): sab 4.5+ , header 6.9. Band."
   },
   "27": {
-   "status": "fixed",
+   "status": "closed",
    "in": "1.89.4",
-   "note": "Dark mode me selection ke khaali cell safed ho jate the (unhe sirf inrange class milti hai, dark rule sirf td.cell par tha). Ab html[data-dark=1] path ke liye bhi td.inrange/td.sel ka dark rang #16302d. Verify: nayi sheet + Hamesha dark + A1:D3 select -> sab dark."
+   "note": "Dark mode me selection ke khaali cell safed ho jate the (unhe sirf inrange class milti hai, dark rule sirf td.cell par tha). Ab html[data-dark=1] path ke liye bhi td.inrange/td.sel ka dark rang #16302d. Verify: nayi sheet + Hamesha dark + A1:D3 select -> sab dark. Hyv PASS (v1.89.4): A1:D3 select par khaali cell rgb(22,48,45), koi safed nahi. Band."
   },
   "28": {
    "status": "fixed",
    "in": "1.90.1",
    "note": "Sheet ka size dialog (row x column) v1.90.0 me aaya, par pehle hi build me MAX_ROWS/MAX_COLS scope bug tha (App module me declare, Tools module me use - ReferenceError). v1.90.1 me Tools module me bhi constant declare karke fix. Test: dialog 5000x26 -> theek, scroll par row badhna 1000->1200->1400 theek, formula A1+A2=12 theek."
+  },
+  "29": {
+   "status": "done",
+   "in": "1.91.0",
+   "note": "Save localStorage (~5MB limit) se IndexedDB par. Book 'sheetzy_db'/'kv' me 'book' key, history 'hist' key. Purana localStorage book pehli load par IDB me migrate hota hai. Chhoti (<1.5MB) sheet ka localStorage backup bhi rehta hai, badi par LS copy hata di jati hai. Test: 1 lakh cell (3.9MB) save + reload = data intact; undo/history theek."
   }
  }
 }

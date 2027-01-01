@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T22:10",
- "live_version": "1.105.1",
+ "updated": "2027-01-01T22:40",
+ "live_version": "1.106.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -235,7 +235,12 @@
   "47": {
    "status": "done",
    "in": "1.105.1",
-   "note": "XLSX chart export: addChartsToXlsx - per sheet xl/drawings/drawingN.xml (twoCellAnchor, from col = data c2+1) + drawings/_rels + xl/charts/chartN.xml (bar/line/pie, c:ser with c:tx/c:cat strLit/c:val numLit + srgbClr, title rich text, legend bottom/top/none) + sheet <drawing r:id> legacyDrawing se pehle + content-type overrides. LibreOffice PDF me chart render hota hai; openpyxl file kholta hai."
+   "note": "XLSX chart export: addChartsToXlsx - per sheet xl/drawings/drawingN.xml (twoCellAnchor, from col = data c2+1) + drawings/_rels + xl/charts/chartN.xml (bar/line/pie, c:ser with c:tx/c:cat strLit/c:val numLit + srgbClr, title rich text, legend bottom/top/none) + sheet legacyDrawing se pehle + content-type overrides. LibreOffice PDF me chart render hota hai; openpyxl file kholta hai."
+  },
+  "48": {
+   "status": "done",
+   "in": "1.106.0",
+   "note": "XLSX import extras: xlsxExtras(wb) - sheet XML se <pane xSplit/ySplit> -> sh.freezeRow/N, freezeCol/N; <conditionalFormatting sqref> + cfRule (cellIs lt/gt/eq, containsText, containsBlanks) -> sh.cf, rang styles.xml ke <dxfs> se (fgColor -> bg, color -> fc). sqrefToRange() A1:B2 parse karta hai. Unsupported cf types chhod diye jaate hain."
   }
  }
 }

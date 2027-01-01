@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T22:46",
- "live_version": "1.107.0",
+ "updated": "2027-01-01T22:58",
+ "live_version": "1.108.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -246,6 +246,11 @@
    "status": "done",
    "in": "1.107.0",
    "note": "CF manager + databar/scale/icon round-trip: T.cfManager() list (sh.cf + sh.databars, per-rule Hatao, add buttons for 4 types). Export: addExtrasToXlsx me db[] -> cfRule dataBar/colorScale/iconSet (3TrafficLights1, percent 0/33/67). Import: xlsxExtras me dataBar -> {color+'59'}, colorScale -> {type:scale, colors[]}, iconSet -> {type:icons, shape circle/tri}; readXLSX2 me sh.databars = exF.db."
+  },
+  "50": {
+   "status": "done",
+   "in": "1.108.1",
+   "note": "Freeze UI: T.freezeDialog() - row select (0-20) + column select (0-15), quick chips (cursor tak / pehli row / pehla column), 'Freeze lagao' (freezeRowN/freezeColN set) aur 'Freeze hatayo' (sab 0). Purana cursor-based duplicate dialog (v1.27.0) hata diya - dono same naam se the, baad wala jeet raha tha. Menu: 'Freeze (row/column)' + 'Freeze hatayo'."
   }
  }
 }

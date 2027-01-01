@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T22:58",
- "live_version": "1.108.1",
+ "updated": "2027-01-01T23:54",
+ "live_version": "1.110.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -251,6 +251,11 @@
    "status": "done",
    "in": "1.108.1",
    "note": "Freeze UI: T.freezeDialog() - row select (0-20) + column select (0-15), quick chips (cursor tak / pehli row / pehla column), 'Freeze lagao' (freezeRowN/freezeColN set) aur 'Freeze hatayo' (sab 0). Purana cursor-based duplicate dialog (v1.27.0) hata diya - dono same naam se the, baad wala jeet raha tha. Menu: 'Freeze (row/column)' + 'Freeze hatayo'."
+  },
+  "51": {
+   "status": "done",
+   "in": "1.110.2",
+   "note": "Freeze rows scroll bug: renderWindow ab frozen rows ko alag <thead id=frozenHead> me render karta hai (frozenHeadEl + renderFrozenRows), hamesha rows 1..freezeRowN, aur tbody from=1+frzN. Sticky tbody td row ke andar hi rukta tha isliye gayab hota tha; thead cell table tak sticky hota hai. rownum th ko inline top/left/z-index diya (warna thead th top:0 par chadh jata tha). Non-virt path bhi same."
   }
  }
 }

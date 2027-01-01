@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T15:40",
- "live_version": "1.92.1",
+ "updated": "2027-01-01T16:26",
+ "live_version": "1.92.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -151,6 +151,11 @@
    "status": "done",
    "in": "1.92.1",
    "note": "Incremental recalc: Engine.recalcFrom() - dep index (formula ke refs) se dirty set nikalta hai, sirf wahi cells dobara. Full recalc ab sirf structural ops par. Saath me pushUndoCell() - single cell edit par chhota undo entry (poora book stringify nahi). Naap 1.2 lakh cell sheet par: edit 10-18ms (pehle 100ms, uske pehle ~500ms). Undo/redo dono test kiye."
+  },
+  "31": {
+   "status": "fixed",
+   "in": "1.92.2",
+   "note": "Row/column delete par formula ka range ab chhota hota hai (Excel jaisa), #REF! sirf poora range mitne par. rewriteRefs() me range-aware fnRange callback add kiya (deleteRows/deleteCols se). Test: SUM(A1:A4) me aakhri row delete -> SUM(A1:A3); pehli row -> upar se chhoti; poora range -> #REF!; plain ref -> #REF! (Excel jaisa)."
   }
  }
 }

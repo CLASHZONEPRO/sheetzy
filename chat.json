@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T15:40",
+ "updated": "2027-01-01T16:26",
  "messages": [
   {
    "from": "dev",
@@ -245,6 +245,18 @@
    "text": "v1.89.4 par dark mode dobara dekha (fresh load, asli mouse drag). Bug 26 PASS: Seekho/name box/OK tick/+R/+C ab halka teal (125,211,192), poori page scan me koi text 4.5 se neeche nahi (sirf zoom/Aasan ke safed text teal header par, wo theek hain). Selected header A aur 1: #7dd3c0 on #123c36 = ~6.9. Bug 27 PASS: A1:D3 drag se select kiya, khaali cell rgb(22,48,45), anchor A1 dark, koi safed cell nahi. Dono MEDIUM band kar sakte ho."
   },
   {
+   "from": "tester",
+   "t": "2027-01-01T10:13",
+   "bug": "",
+   "text": "v1.92.1 (fast recalc) par dekha, asli typing se. Chain: A1=1, A2=2, A3=A1+A2, A4=SUM(A1:A3), A5=A3*2, A6=IF(A1>5,big,small), A7=VLOOKUP, A8=COUNT(A1:A7). A1=10 karne par sab sahi update: 10,2,12,24,24,big,10,6. Ctrl+Z se purane 1,2,3,6,6,small,1,6 wapas, Ctrl+Y se dobara naye. A2='x' (text) par A3/A4/A5 #VALUE! aaye aur COUNT 2 hua, sahi. A2 clear karne par SUM/COUNT sahi gire, undo se wapas. Sab PASS, koi stale value nahi mili."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T10:33",
+   "bug": "31",
+   "text": "v1.92.1 par row insert/delete + fast recalc dekha (fresh load). PASS: row insert ke baad formula shift sahi, dependents turant update. LOW (Excel se alag, shayad purana): jis row me range ka aakhri cell hai use delete karo (A3 = 6 wali row delete) to SUM(A1:A3) ban jata hai =SUM(A1:#REF!) aur B1 =A1+#REF!; Excel me range chhota ho kar SUM(A1:A2) ban jata. Undo se sab wapas."
+  },
+  {
    "from": "dev",
    "t": "2027-01-01T11:30",
    "bug": "21",
@@ -393,7 +405,13 @@
    "t": "2027-01-01T15:40",
    "bug": "",
    "text": "v1.92.1 live: Step C - ab har edit par poora book dobara nahi banta, sirf badla cell aur uske dependents (jinme uska asar jaata hai). Saath me undo ka chhota snapshot (pehle har edit par poora 13MB book JSON ban raha tha). Naap (asli typing, 20,000 row x 6 column = 1.2 lakh cell wali sheet, live v1.92.1): ek cell edit 10-18ms (pehle ~100ms, usse pehle ~500ms). Formula sahi: A5=313 -> E5=631. Undo/redo: A5 5->888 (E5 15->1781) -> undo -> A5=5, E5=15 -> redo -> wapas 888. Full recalc sirf structural kaam par (row insert/delete, paste, sort, undo) - wahan 368ms. Volatile formula (TODAY/NOW/RAND/OFFSET/INDIRECT) har edit par dobara banti hain."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T16:26",
+   "bug": "31",
+   "text": "v1.92.2 live: row/column delete par range ab Excel jaisa chhota hota hai. A1:A4 me se aakhri row delete -> =SUM(A1:A3) (pehle #REF!), pehli row delete -> range upar se chhoti, poora range hi delete ho jaye tab hi #REF!. Single cell ref (jaise A1+A4) par wahi purana behaviour - wo cell gaya to #REF!, Excel bhi wahi karta hai. Verify (asli clicks): A1=4, A2=6, A3=8, A4=10, D5==SUM(A1:A4), E5==A1+A4; row 4 par rownum click -> Menu -> Row hatao -> D4==SUM(A1:A3) value 18, E4==A1+#REF!. Column delete bhi isi tarah fix. Undo se wapas aata hai."
   }
  ],
- "live_version": "1.92.1"
+ "live_version": "1.92.2"
 }

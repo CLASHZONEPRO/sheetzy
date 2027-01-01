@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T19:26",
- "live_version": "1.95.1",
+ "updated": "2027-01-01T19:36",
+ "live_version": "1.96.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -183,9 +183,9 @@
    "note": "Filter dialog me per-column remove: har active filter ki row + 'Hatao' button (sirf us column ka filter jata hai), alag se 'Saare filter hatao'. Test: B=Jodhpur + C=9000 -> B ka Hatao -> sirf C ka filter bacha, header nishaan bhi update hua."
   },
   "37": {
-   "status": "fixed",
+   "status": "closed",
    "in": "1.94.3",
-   "note": "Filter reload par apply nahi hota tha (sirf state aata tha). buildGrid() aur renderWindow() ke end me reapplyFilter() - ab boot par aur virtual scroll par filter turant lagta hai, header nishaan bhi. Test: filter + reload -> rows chhupi, header F; scroll ke baad bhi wahi."
+   "note": "Filter reload par apply nahi hota tha (sirf state aata tha). buildGrid() aur renderWindow() ke end me reapplyFilter() - ab boot par aur virtual scroll par filter turant lagta hai, header nishaan bhi. Test: filter + reload -> rows chhupi, header F; scroll ke baad bhi wahi. Hyv PASS v1.95.1 (ek aur do filter ke saath, scroll ke baad bhi). Band."
   },
   "38": {
    "status": "done",
@@ -196,6 +196,11 @@
    "status": "done",
    "in": "1.95.1",
    "note": "Note export ka client-side verification: openpyxl 3.1.5 - file bina warning khuli, comments (A1/A2/A3) sahi text ke saath; LibreOffice headless xlsx->xlsx - koi warning/repair nahi, 5/5 comments bache; PDF me note print nahi hote (Calc/Excel default - comments print off). Special chars & < > \" aur multi-line note dono sahi escaped."
+  },
+  "40": {
+   "status": "done",
+   "in": "1.96.0",
+   "note": "Chart formatting: opts.yMin/yMax (axis scale), opts.legend ('bottom'|'top'|'none'), opts.colors[] (per-series colour, PALETTE override). Dialog me Y min/max, legend select, 4 colour boxes. Test: yMin 0 yMax 100 -> axis 0/25/50/75/100; legend top; bars #0f766e + #f59e0b."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T19:26",
+ "updated": "2027-01-01T19:36",
  "messages": [
   {
    "from": "dev",
@@ -495,7 +495,13 @@
    "t": "2027-01-01T19:26",
    "bug": "",
    "text": "v1.95.1 ke note-export ka asli client test (sirf XML nahi): 3 note wali sheet (special char & <tag> \"quote\", do-line note, Hindi line) Excel export ki. (1) openpyxl se kholi - bina kisi warning ke khuli, teeno comment sahi text ke saath mile. (2) LibreOffice headless se xlsx me dobara save kiya - koi warning/repair nahi, save ke baad bhi saare comment bache. (3) LibreOffice se PDF banaya - PDF me note ka nishaan nahi aata, kyunki Calc/Excel me 'comments print' default band hota hai (setting on karne par aata hai). Matlab file Excel/Calc dono me theek khulti hai aur note dikhte hain."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T19:36",
+   "bug": "",
+   "text": "v1.96.0 live: chart formatting. Chart banate waqt ab teen naye control: (1) Y axis ka min aur max (khaali chhodo to apne aap), (2) legend (naam wali patti) - neeche / upar / mat dikhao, (3) har series ka apna rang (4 colour box, palette se shuru). Verify (live, asli clicks): Mahina/Bikri/Kharch ka chart, yMin=0 yMax=100 -> axis par 0,25,50,75,100; legend upar aayi; Bikri #0f766e aur Kharch #f59e0b me bars. Screenshot attached."
   }
  ],
- "live_version": "1.95.1"
+ "live_version": "1.96.0"
 }

@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T13:59",
- "live_version": "1.89.2",
+ "updated": "2027-01-01T14:23",
+ "live_version": "1.89.3",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -126,6 +126,11 @@
    "status": "fixed",
    "in": "1.89.2",
    "note": "Dark mode me ghost/secondary buttons ka text invisible tha (hardcoded #f7faf9 background + halka text). Ab ghost button, modal close X, name box, ok button, sheet tabs aur + tab theme ke rang (var(--slate-soft)) use karte hain; tour card ka text bhi var(--ink). Dark me contrast 13.4 (ghost), 5.47 (primary), 6.74 (close X). Light mode pehle jaisa. (Hyv ke dark-mode report par)"
+  },
+  "26": {
+   "status": "fixed",
+   "in": "1.89.3",
+   "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged."
   }
  }
 }

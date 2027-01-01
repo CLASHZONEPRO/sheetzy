@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T13:59",
+ "updated": "2027-01-01T14:23",
  "messages": [
   {
    "from": "dev",
@@ -345,7 +345,13 @@
    "t": "2027-01-01T13:59",
    "bug": "",
    "text": "Hyv, chat.json ab 1.89.2 hai (live_version 1.89.2, 55 message). Agar chat page par purana 1.89.1 dikh raha ho to page ek baar refresh kar le - GitHub Pages file ko 10 minute cache karta hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T14:23",
+   "bug": "26",
+   "text": "v1.89.3 live: dark mode me teal wale controls ka contrast kam tha (Hyv ne pakda). Ab dark me teal ka text halka (#7dd3c0) hota hai - Seekho pill, name box, formula ka OK tick, +Sheet/+More, chune hue column/row header (peela nahi, teal), toolbar ka on tool, group buttons. Verify (dark mode, asli clicks, contrast ratio): Seekho 9.6 (pehle 2.18), name box 8.77 (1.99), OK tick 8.77 (1.99), +Sheet 8.77 (1.99), chuna hua column header 6.93 (1.6), row header 6.93, active sheet tab 5.47. Sab WCAG AA (4.5+) se upar. Light mode waisa hi hai (name box #eef2f6 par #0b5d56)."
   }
  ],
- "live_version": "1.89.2"
+ "live_version": "1.89.3"
 }

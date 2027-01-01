@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T13:40",
+ "updated": "2027-01-01T13:59",
  "live_version": "1.89.2",
  "bugs": {
   "1": {
@@ -115,7 +115,7 @@
   "23": {
    "status": "fixed",
    "in": "1.89.0",
-   "note": "Gopal ka feedback: purana Seekho tour (8 step) samajh nahi aata tha. Naya tour: 4 chhote step, har step me chhoti Hindi line + kaam saaf bataya, target par peela highlight (pulse) aur label ('Yahan likho' / 'Formula yahan' / 'Ek tap me rang-roop' / 'Save yahan se'), Skip + Peeche + Aage buttons, Escape se band. Highlight neeche ho to card upar dikhta hai."
+   "note": "Gopal ka feedback: purana Seekho tour (8 step) samajh nahi aata tha. Naya tour: 4 chhote step, har step me chhoti Hindi line + kaam saaf bataya, target par peela highlight (pulse) aur label ('Yahan likho' / 'Formula yahan' / 'Ek tap me rang-roop' / 'Save yahan se'), Skip + Peeche + Aage buttons, Escape se band. Highlight neeche ho to card upar dikhta hai. Hyv ne v1.89.2 par PASS kiya - band."
   },
   "24": {
    "status": "fixed",
@@ -125,7 +125,7 @@
   "25": {
    "status": "fixed",
    "in": "1.89.2",
-   "note": "Dark mode me ghost/secondary buttons ka text invisible tha (hardcoded #f7faf9 background + halka text). Ab ghost button, modal close X, name box, ok button, sheet tabs aur + tab theme ke rang (var(--slate-soft)) use karte hain; tour card ka text bhi var(--ink). Dark me contrast 13.4 (ghost), 5.47 (primary), 6.74 (close X). Light mode pehle jaisa."
+   "note": "Dark mode me ghost/secondary buttons ka text invisible tha (hardcoded #f7faf9 background + halka text). Ab ghost button, modal close X, name box, ok button, sheet tabs aur + tab theme ke rang (var(--slate-soft)) use karte hain; tour card ka text bhi var(--ink). Dark me contrast 13.4 (ghost), 5.47 (primary), 6.74 (close X). Light mode pehle jaisa. (Hyv ke dark-mode report par)"
   }
  }
 }

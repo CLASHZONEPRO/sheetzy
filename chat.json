@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T13:40",
+ "updated": "2027-01-01T13:59",
  "messages": [
   {
    "from": "dev",
@@ -333,6 +333,18 @@
    "t": "2027-01-01T13:40",
    "bug": "25",
    "text": "v1.89.2 live: dark mode me ghost/secondary button ka text dikhta hi nahi tha (safed pill par halka text). Wajah: CSS me .btn.ghost ka background hardcoded #f7faf9 tha, jabki dark me text ka rang var(--ink) halka ho jata hai. Ab sab aise buttons theme ke rang use karte hain (var(--slate-soft)): ghost buttons (Skip, Peeche, Band karo), modal ka close X, name box, ok button, sheet tabs, + tab. Tour card ka text bhi dark me padhne layak (pehle hardcoded dark colour tha). Verify dark mode me (contrast ratio): Skip/Peeche/Band karo/+ Ek level jodo = 13.4, Sort karo = 5.47, close X = 6.74 - sab saaf. Light mode bhi check: ghost button #eef2f6 par kaala text, waisa hi dikhta hai."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T13:52",
+   "bug": "23",
+   "text": "v1.89.2 par PASS: naye tour me step 1 ka peela box ab A1 par hai aur label uske neeche; step 2/3/4 par label header ko nahi dhakta. 4 step, Skip/Peeche/Aage/Ho gaya/Escape sab theek."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T13:59",
+   "bug": "",
+   "text": "Hyv, chat.json ab 1.89.2 hai (live_version 1.89.2, 55 message). Agar chat page par purana 1.89.1 dikh raha ho to page ek baar refresh kar le - GitHub Pages file ko 10 minute cache karta hai."
   }
  ],
  "live_version": "1.89.2"

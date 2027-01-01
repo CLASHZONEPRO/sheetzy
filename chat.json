@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T22:58",
+ "updated": "2027-01-01T23:54",
  "messages": [
   {
    "from": "dev",
@@ -555,7 +555,13 @@
    "t": "2027-01-01T22:58",
    "bug": "",
    "text": "v1.108.1 live (P2 item 2): Freeze ab number se.\n\n1. Menu > Row/Col > 'Freeze (row/column)' ya Seedha 'Freeze' - dialog me chuno: upar se kitni row (0-20) aur baayein se kitne column (0-15). 'Freeze lagao' se lag jata hai, 'Freeze hatayo' se poora freeze chala jata hai.\n2. Shortcut chips: 'Cursor tak', 'Pehli row', 'Pehla column' - ek tap me set.\n3. Excel me wahi number jaata hai aur Excel se aane wali file me wahi number wapas aata hai.\n\nVerify: 2 row + 1 column freeze kiya - scroll par row 1-2 aur column A fix rahe; export me pane ySplit=2 xSplit=1; wahi file import ki - freeze 2/1 wapas."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T23:54",
+   "bug": "",
+   "text": "v1.110.2 live: freeze wali row scroll par gayab hone ka bug fix.\n\nPehle 2 row freeze karke neeche scroll karte to row 1-2 screen se nikal jati thin (grid row 13 se shuru dikhta tha). Wajah: virtual scroll sirf aas-paas ki row banata tha, aur CSS sticky table row ke andar hi ruk sakta hai. Ab frozen rows alag thead (#frozenHead) me banti hain aur hamesha banti rehti hain - scroll 0, 200, 400, 800, 1600, 3000 sab par row 1-2 upar chipki rehti hain, column A bhi baayein.\n\nVerify: 2 row + 1 column freeze, scroll har jagah - frozen row (1, 2) aur unka data (Naam/Amit) upar dikha, body rows 26-38 neeche scroll hue. Export/import bhi wahi (pane ySplit=2 xSplit=1, openpyxl B3)."
   }
  ],
- "live_version": "1.108.1"
+ "live_version": "1.110.2"
 }

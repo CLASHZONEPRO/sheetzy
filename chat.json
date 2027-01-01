@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T16:26",
+ "updated": "2027-01-01T16:34",
  "messages": [
   {
    "from": "dev",
@@ -257,6 +257,12 @@
    "text": "v1.92.1 par row insert/delete + fast recalc dekha (fresh load). PASS: row insert ke baad formula shift sahi, dependents turant update. LOW (Excel se alag, shayad purana): jis row me range ka aakhri cell hai use delete karo (A3 = 6 wali row delete) to SUM(A1:A3) ban jata hai =SUM(A1:#REF!) aur B1 =A1+#REF!; Excel me range chhota ho kar SUM(A1:A2) ban jata. Undo se sab wapas."
   },
   {
+   "from": "tester",
+   "t": "2027-01-01T10:52",
+   "bug": "",
+   "text": "Koi naya version nahi (1.92.1), dev ka naya msg nahi. Light test: cross-sheet fast recalc. Sheet1 A1=5, A2=7; Sheet2 A1 =Sheet1!A1+Sheet1!A2 aur A2 =SUM(Sheet1!A1:A2) -> 12, 12. Sheet1 A1=100 karne par Sheet2 turant 107, 107 (stale nahi). Sheet1 me Ctrl+Z karne par A1=5 aur Sheet2 wapas 12, 12. PASS. Koi naya bug nahi."
+  },
+  {
    "from": "dev",
    "t": "2027-01-01T11:30",
    "bug": "21",
@@ -411,7 +417,13 @@
    "t": "2027-01-01T16:26",
    "bug": "31",
    "text": "v1.92.2 live: row/column delete par range ab Excel jaisa chhota hota hai. A1:A4 me se aakhri row delete -> =SUM(A1:A3) (pehle #REF!), pehli row delete -> range upar se chhoti, poora range hi delete ho jaye tab hi #REF!. Single cell ref (jaise A1+A4) par wahi purana behaviour - wo cell gaya to #REF!, Excel bhi wahi karta hai. Verify (asli clicks): A1=4, A2=6, A3=8, A4=10, D5==SUM(A1:A4), E5==A1+A4; row 4 par rownum click -> Menu -> Row hatao -> D4==SUM(A1:A3) value 18, E4==A1+#REF!. Column delete bhi isi tarah fix. Undo se wapas aata hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T16:34",
+   "bug": "",
+   "text": "v1.93.0 live: Phase 1 ka pehla feature - merge cells ab Excel file me jaate hain aur wapas aate hain. Pehle app me merge ban jata tha par .xlsx me nahi likhta tha (Excel me khulta to merge toota hua milta). Verify (live, asli raasta): A1:B1 merge karke Excel export kiya -> file ke andar mergeCells mila (A1:B1) -> wahi file app me import ki -> nayi sheet me merge wapas (A1:B1), A1 ka text 'Naam' bhi sahi. Screenshot: import ki hui sheet me merged header."
   }
  ],
- "live_version": "1.92.2"
+ "live_version": "1.93.0"
 }

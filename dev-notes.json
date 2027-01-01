@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T16:26",
- "live_version": "1.92.2",
+ "updated": "2027-01-01T16:34",
+ "live_version": "1.93.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -156,6 +156,11 @@
    "status": "fixed",
    "in": "1.92.2",
    "note": "Row/column delete par formula ka range ab chhota hota hai (Excel jaisa), #REF! sirf poora range mitne par. rewriteRefs() me range-aware fnRange callback add kiya (deleteRows/deleteCols se). Test: SUM(A1:A4) me aakhri row delete -> SUM(A1:A3); pehli row -> upar se chhoti; poora range -> #REF!; plain ref -> #REF! (Excel jaisa)."
+  },
+  "32": {
+   "status": "done",
+   "in": "1.93.0",
+   "note": "Merge cells ka xlsx round-trip: export me ws['!merges'] (sh.merges se) likha jata hai, import me ws['!merges'] se sh.merges wapas. Test: merge + export + re-import -> merge wapas. (Library mergeCells likh sakti hai - pehle test se pakka kiya.)"
   }
  }
 }

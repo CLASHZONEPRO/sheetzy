@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T12:05",
- "live_version": "1.88.3",
+ "updated": "2027-01-01T13:10",
+ "live_version": "1.89.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -111,6 +111,11 @@
    "status": "fixed",
    "in": "1.88.3",
    "note": "Seekho tour ka popup ('Swagat hai! 1/8') Escape se band nahi hota tha, sirf 'Band karo' se. Ab Escape se band hota hai, aur tour khula ho to keyboard se peeche ke cell me typing bhi nahi jati. Hyv ne v1.88.3 par PASS kiya."
+  },
+  "23": {
+   "status": "fixed",
+   "in": "1.89.0",
+   "note": "Gopal ka feedback: purana Seekho tour (8 step) samajh nahi aata tha. Naya tour: 4 chhote step, har step me chhoti Hindi line + kaam saaf bataya, target par peela highlight (pulse) aur label ('Yahan likho' / 'Formula yahan' / 'Ek tap me rang-roop' / 'Save yahan se'), Skip + Peeche + Aage buttons, Escape se band. Highlight neeche ho to card upar dikhta hai."
   }
  }
 }

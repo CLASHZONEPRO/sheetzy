@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T19:36",
- "live_version": "1.96.0",
+ "updated": "2027-01-01T20:03",
+ "live_version": "1.98.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -201,6 +201,11 @@
    "status": "done",
    "in": "1.96.0",
    "note": "Chart formatting: opts.yMin/yMax (axis scale), opts.legend ('bottom'|'top'|'none'), opts.colors[] (per-series colour, PALETTE override). Dialog me Y min/max, legend select, 4 colour boxes. Test: yMin 0 yMax 100 -> axis 0/25/50/75/100; legend top; bars #0f766e + #f59e0b."
+  },
+  "41": {
+   "status": "done",
+   "in": "1.98.0",
+   "note": "Excel 365 threaded comment import: xlsxThreadedNotes() xl/threadedComments/*.xml + persons/person.xml padhta hai (sheet rels se match, threadedCommentN fallback). Legacy comments1.xml pehle, threaded baad me -> ek hi cell par threaded jeetta hai; replies newline se jude, entities decode. Export legacy hi rehta hai. Plus: import par khaali default sheet naam clash Excel jaisa replace (addedNow guard), aur Saare note list me multi-line note pehli line + '...' (tooltip me poora)."
   }
  }
 }

@@ -116,12 +116,24 @@
     list.innerHTML=html;
   }
 
+  function sameMsg(a,b){
+    var A=String(a.text||'').replace(/\s+/g,' ').trim();
+    var B=String(b.text||'').replace(/\s+/g,' ').trim();
+    if(A===B) return true;
+    var n=Math.min(40,A.length,B.length);
+    return n>=20 && A.slice(0,n)===B.slice(0,n);
+  }
+
   function paint(){
-    var seen={}, out=[];
+    var out=[];
     baseMsgs.concat(liveMsgs).forEach(function(m){
-      var k=m.from+'|'+m.text;
-      if(seen[k]) return;
-      seen[k]=1; out.push(m);
+      for(var i=0;i<out.length;i++){
+        if(out[i].from===m.from && String(out[i].t).slice(0,16)===String(m.t).slice(0,16) && sameMsg(out[i],m)){
+          if(String(m.text||'').length>String(out[i].text||'').length) out[i]=m;
+          return;
+        }
+      }
+      out.push(m);
     });
     out.sort(function(a,b){return String(a.t).localeCompare(String(b.t));});
     var sig=JSON.stringify(out);

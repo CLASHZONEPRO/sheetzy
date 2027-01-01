@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T20:08",
- "live_version": "1.99.0",
+ "updated": "2027-01-01T20:52",
+ "live_version": "1.103.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -211,6 +211,21 @@
    "status": "done",
    "in": "1.99.0",
    "note": "Import rename toast: renamedSheets[] import loop me bharta hai (sheetName !== base); import ke baad 3.2s delay se App.toast('Sheet ka naam badal diya (pehle se wahi naam tha): A -> B', 5000). Bhari sheet replace nahi hoti (user data safe), sirf khaali sheet usi naam par reuse hoti hai."
+  },
+  "43": {
+   "status": "done",
+   "in": "1.100.0",
+   "note": "Pivot multi-field: T.pivotDialog 1-3 row field (allowNone selects), 1 column field, 1-3 value blocks (apna agg). T.makePivot2(used,{rows[],col,vals[{c,agg}]}) nested groups key=parts.join('\\u0001'), column cells key=ck+'\\u0002'+c+'|'+agg; header row = row field naam + (colVal - agg naam) x vals; KUL row totals; chart nested labels rows[].slice(0,rowCols.length).join(' - '). T.makePivot purana wrapper."
+  },
+  "44": {
+   "status": "done",
+   "in": "1.103.0",
+   "note": "Dark mode chart contrast: chartInk() #a7c4be (9.06:1 on #151F1C, pehle 3.64:1), chartTitleInk() #e6f2ef (title pehle #0f172a tha - dark par invisible), chartLabelInk() #d7e9e5 (data labels pehle #334). Dono dark paths (body.dark, html[data-dark=1]/prefers-color-scheme). Bar chart x-label cut 10 -> 11/14/18 (n ke hisaab se) + font 9/10."
+  },
+  "45": {
+   "status": "done",
+   "in": "1.100.1",
+   "note": "'+ Ek row field' naya box wrap.insertBefore(nb.box, addRowBtn) se add button ke theek upar lagta hai (pehle dialog ke neeche judta tha)."
   }
  }
 }

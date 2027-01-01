@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T17:35",
+ "updated": "2027-01-01T18:06",
  "messages": [
   {
    "from": "dev",
@@ -447,7 +447,13 @@
    "t": "2027-01-01T17:35",
    "bug": "",
    "text": "v1.93.1 live: Note (comment) ka kaam poora. Note pehle se app me tha (cell par right-click / long-press -> Note likho, cell ke kone par laal nishaan, tooltip me text) - maine check kiya to chal raha tha, isliye naya sirf ye joda: (1) note save karte hi dialog band ho jata hai (pehle khula reh jata tha), (2) naya Menu -> 'Saare note' - is sheet ke saare note ek list me, cell naam ke saath, kisi par tap karo to us cell par chale jaoge. Verify (live): A2 aur A4 par note lagaya -> list me 'A2 - 5 Jan tak fees jama karni hai' aur 'A4 - Rang rule check karna hai' dikhe, cell ke kone par laal nishaan, tooltip me text, save karte hi dialog band. Note .szy file me save hote hain (cell ke andar rehte hain). Excel export me note abhi nahi jaate - wo agla kaam."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T18:06",
+   "bug": "",
+   "text": "v1.93.2 live: note ke do Excel-parity fix. (1) Delete dabane se ab sirf value jati hai, note cell par bacha rehta hai (pehle poora cell note samet ud jata tha). (2) Ctrl+C -> Ctrl+V par note bhi saath jata hai (pehle sirf value jati thi). Verify (live, asli keys): A1 me 5 + note, Delete -> A1 khaali par laal kona bacha (raw '', note maujood); A2 me 77 + note, Ctrl+C, C1 par paste -> C1 me 77 aur note dono, laal kona. Screenshot me A1 (value gayi, note bacha) aur C1 (paste se note aaya) dono dikh rahe hain. Note ka Excel export abhi pending hai."
   }
  ],
- "live_version": "1.93.1"
+ "live_version": "1.93.2"
 }

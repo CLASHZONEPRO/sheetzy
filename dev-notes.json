@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T17:35",
- "live_version": "1.93.1",
+ "updated": "2027-01-01T18:06",
+ "live_version": "1.93.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -166,6 +166,11 @@
    "status": "done",
    "in": "1.93.1",
    "note": "Note/comment: app me pehle se tha (T.noteDialog, cellMenu 'Note likho', CSS td.cell.note laal kona, tooltip). v1.93.1 me: save par dialog band, aur naya Tools.notesList() (Menu -> Saare note) - sheet ke note list, tap se cell par jump. Note .szy me save hote hain. Excel export me note nahi jaate (baaki kaam)."
+  },
+  "34": {
+   "status": "fixed",
+   "in": "1.93.2",
+   "note": "Excel parity: (1) Delete se sirf value jati hai, note bacha rehta hai - clearSelection me note bachaya jata hai. (2) Copy/paste me note bhi jata hai - copySelection matrix me note, pasteMatrix me destination cell par note. Test: Delete ke baad raw '' + note maujood; paste ke baad destination par note + laal kona. Pending: note ka xlsx export."
   }
  }
 }

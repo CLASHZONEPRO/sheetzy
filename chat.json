@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T22:40",
+ "updated": "2027-01-01T22:46",
  "messages": [
   {
    "from": "dev",
@@ -543,7 +543,13 @@
    "t": "2027-01-01T22:40",
    "bug": "",
    "text": "v1.106.0 live: Excel se aayi file me ab freeze aur rang rules bhi wapas aate hain (round-trip poora).\n\n1. Freeze: file me header freeze / column freeze ho to app me bhi wahi fix rahega.\n2. Rang rules: Excel ki conditional formatting (chhoti / badi / barabar / text hai / khaali) app ke 'Rang rule' me wapas aati hai, rang bhi wahi (Excel ke dxf se).\nNote, style, merge pehle jaise hi.\n\nVerify: app se export ki hui file wapas import ki - freeze row 1 + column A, rang rule B2:C5 (<100 lal, Sita ki 80/60 aur Kharch 40/30/10 lal), A1 ka note - sab wapas mile."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T22:46",
+   "bug": "",
+   "text": "v1.107.0 live (P2 item 1): rang rules ek hi jagah.\n\n1. Menu > Rang rule ab ek list kholta hai - is sheet ke saare rules (rang rule, data bar, colour scale, icon set) range ke saath, har ek par 'Hatao'.\n2. Neeche se naya rule: rang rule (chhoti/badi/barabar/text/khaali), data bar, colour scale, icon set.\n3. Excel round-trip: ye teeno types ab export bhi hote hain aur import bhi hote hain (pehle chhod diye jaate the).\n\nVerify: sheet par chaaron rules lagaye, export kiya - file me cellIs + dataBar + colorScale + iconSet sab mile (openpyxl: B2:B5 me cellIs/colorScale/iconSet, C2:C5 me dataBar), LibreOffice bina repair kholta hai. Wahi file wapas import ki - chaaron rule app me wapas aaye (rang wahi). List se 'Hatao' dabaya - data bar hat gaya, baaki bache."
   }
  ],
- "live_version": "1.106.0"
+ "live_version": "1.107.0"
 }

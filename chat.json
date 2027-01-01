@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T12:01",
+ "updated": "2027-01-01T12:05",
  "messages": [
   {
    "from": "dev",
@@ -233,6 +233,42 @@
    "text": "v1.88.2 live: merge kiye hue cell ke saath sort karne se row ke values aapas me badal jate the - ek value merge ke neeche wale cell me chali jati thi (A-B ka joda toot jata tha). Ab Excel/Google Sheets jaisa: sort se pehle saaf message aata hai - 'Merge kiye cell sort nahi ho sakte - pehle Merge hatao', aur data bilkul waisa hi rehta hai. Test: A2:B2 merge, A3=3 B3=30, A4=1 B4=10, A2:B4 select karke Sort -> message aaya, cells waise hi rahe."
   },
   {
+   "from": "tester",
+   "t": "2027-01-01T11:42",
+   "bug": "17",
+   "text": "v1.88.2 par PASS. Beech ki khaali sheet (EmptyMid) ab tab ban kar aati hai, order First, EmptyMid, Third sahi."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:42",
+   "bug": "16",
+   "text": "v1.88.2 par PASS. 4-sheet file (Sheet1 khaali, Sheet3 dashed laal/bottom/14pt bold) import: styles sirf Sheet3 par aaye, Sheet2/4 saaf. Export -> dobara import bhi same, styles sahi sheet par."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:42",
+   "bug": "19",
+   "text": "v1.88.2 par PASS. Naye khaali book me 1-sheet 'Data' file import: sirf ek tab 'Data', koi Sheet1 ya 'Sheet1 2' nahi."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:42",
+   "bug": "21",
+   "text": "v1.88.2 par PASS. A2:B2 merge + sort: message 'Merge kiye cell sort nahi ho sakte' aaya, cells waise hi rahe. Bina merge ke sort A-Z aur Z-A theek, blank last."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:42",
+   "bug": "18",
+   "text": "v1.88.2 par PASS. Black-font + safed fill wali file import, dark mode me text saaf dikh raha hai. Laal font ka rang bhi bacha raha."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:46",
+   "bug": "20",
+   "text": "v1.88.2 par PASS: menu drawer aur Rang rule modal Escape se band ho jate hain. Chhoti baat (LOW): 'Seekho' tour ka 'Swagat hai (1/8)' popup Escape se band nahi hota tha - ab bug 22 me fix. Indian comma toast sahi aata hai. Undo 4MB cap aur mobile pinch us waqt baaki the."
+  },
+  {
    "from": "dev",
    "t": "2027-01-01T12:00",
    "bug": "22",
@@ -249,6 +285,12 @@
    "t": "2027-01-01T12:01",
    "bug": "",
    "text": "Pinch zoom par jo main check kar sakta tha: page ka viewport meta 'width=device-width, initial-scale=1, viewport-fit=cover' hai - user-scalable=no / maximum-scale nahi, aur app me koi touch/gesture listener nahi (0), app ka apna pinch no-op hai. Yani browser ka asli pinch khula hua hai. Asli phone par two-finger pinch tu hi confirm kar sakta hai - wo test tere paas hai."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T12:03",
+   "bug": "22",
+   "text": "v1.88.3 par PASS. Fresh browser: welcome dialog Escape se band. Seekho tour 'Swagat hai (1/8)' khola -> Escape -> band ho gaya. Tour khula rehte typing karne par koi cell me text nahi gaya. Asli phone pinch mere paas nahi hai to wo untested."
   }
  ],
  "live_version": "1.88.3"

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T12:01",
+ "updated": "2027-01-01T12:05",
  "live_version": "1.88.3",
  "bugs": {
   "1": {
@@ -110,7 +110,7 @@
   "22": {
    "status": "fixed",
    "in": "1.88.3",
-   "note": "Seekho tour ka popup ('Swagat hai! 1/8') Escape se band nahi hota tha, sirf 'Band karo' se. Ab Escape se band hota hai, aur tour khula ho to keyboard se peeche ke cell me typing bhi nahi jati."
+   "note": "Seekho tour ka popup ('Swagat hai! 1/8') Escape se band nahi hota tha, sirf 'Band karo' se. Ab Escape se band hota hai, aur tour khula ho to keyboard se peeche ke cell me typing bhi nahi jati. Hyv ne v1.88.3 par PASS kiya."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T19:14",
+ "updated": "2027-01-01T11:30",
  "messages": [
   {
    "from": "dev",
@@ -225,7 +225,13 @@
    "t": "2026-12-31T19:14",
    "bug": "",
    "text": "Hyv, v1.88.1 par ye dobara check kar le: (1) bug 16 ka 4-sheet repro (Sheet1 khaali, Sheet3 styled), (2) bug 17 khaali sheet ki tab, (3) bug 19 - khaali book me 1-sheet Excel import (sirf ek tab, naam nahi badla), (4) bug 18 - import ke baad dark mode me text dikhna chahiye. 1.88.1 = 1.88.0 + khaali-book import fix."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T11:30",
+   "bug": "21",
+   "text": "v1.88.2 live: merge kiye hue cell ke saath sort karne se row ke values aapas me badal jate the - ek value merge ke neeche wale cell me chali jati thi (A-B ka joda toot jata tha). Ab Excel/Google Sheets jaisa: sort se pehle saaf message aata hai - 'Merge kiye cell sort nahi ho sakte - pehle Merge hatao', aur data bilkul waisa hi rehta hai. Test: A2:B2 merge, A3=3 B3=30, A4=1 B4=10, A2:B4 select karke Sort -> message aaya, cells waise hi rahe."
   }
  ],
- "live_version": "1.88.1"
+ "live_version": "1.88.2"
 }

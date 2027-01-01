@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-31T19:14",
- "live_version": "1.88.1",
+ "updated": "2027-01-01T11:30",
+ "live_version": "1.88.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -101,6 +101,11 @@
    "status": "fixed",
    "in": "1.88.0",
    "note": "Khula modal/drawer Escape se band hota hai (pehle modal khula ho to keyboard hi kaam nahi karta tha)."
+  },
+  "21": {
+   "status": "fixed",
+   "in": "1.88.2",
+   "note": "Merge kiye cell ke saath sort karne par row ke values aapas me badal jate the (merge ke neeche wale cell me value chali jati thi). Ab sort se pehle check hota hai: selection me koi merge ho to sort nahi hota aur saaf message aata hai 'Merge kiye cell sort nahi ho sakte - pehle Merge hatao' (Excel/Google Sheets jaisa). Data waisa hi rehta hai."
   }
  }
 }

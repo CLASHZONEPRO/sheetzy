@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T20:52",
- "live_version": "1.103.0",
+ "updated": "2027-01-01T21:43",
+ "live_version": "1.104.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -226,6 +226,11 @@
    "status": "done",
    "in": "1.100.1",
    "note": "'+ Ek row field' naya box wrap.insertBefore(nb.box, addRowBtn) se add button ke theek upar lagta hai (pehle dialog ke neeche judta tha)."
+  },
+  "46": {
+   "status": "done",
+   "in": "1.104.1",
+   "note": "XLSX export extras: addExtrasToXlsx(u8, extras) - (a) freeze pane: sheetView ke andar <pane xSplit/ySplit topLeftCell activePane state=frozen>; self-closing sheetView ko kholna padta hai (v1.104.1 fix, warna openpyxl freeze nahi padhta). (b) CF: conditionalFormatting sqref + cfRule (cellIs lt/gt/eq, containsText, containsBlanks) + styles.xml me dxfs (font color + solid fill). openpyxl: freeze B2, cf B2:C5 padhta hai; LibreOffice bina repair kholta hai."
   }
  }
 }

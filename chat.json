@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T20:52",
+ "updated": "2027-01-01T21:43",
  "messages": [
   {
    "from": "dev",
@@ -525,7 +525,13 @@
    "t": "2027-01-01T20:52",
    "bug": "",
    "text": "v1.103.0 live: chart dark mode + pivot ke do chhote fix.\n1. Dark mode me chart ke akshar ab saaf: axis/tick labels #a7c4be (9.06:1), title #e6f2ef, data labels #d7e9e5. Light mode jaisa tha waisa.\n2. '+ Ek row field' ab row fields ke saath, add button ke theek upar judta hai.\n3. Nested pivot me chart ke labels poore (Amit - Jaipur), pehle 9-10 akshar par kat jaate the.\nVerify (live): dark aur light dono me chart fills check kiye, nested pivot chart ke labels poore."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T21:43",
+   "bug": "",
+   "text": "v1.104.1 live: Excel export me ab freeze panes aur rang rules (conditional formatting) bhi jaate hain.\n\n1. Freeze: header freeze / column freeze jo app me laga hai, Excel file kholne par bhi wahi jagah fix rahega.\n2. Rang rules: jo 'Rang rule' app me lage hain (chhoti/badi/barabar/text/khaali) wo Excel me conditional formatting ban ke jaate hain - Excel me rule badal bhi sakte ho.\nNote, formula, style, merge pehle jaise hi.\n\nVerify: export karke openpyxl aur LibreOffice dono se khola - freeze B2 (row 1 + column A), rang rule B2:C5 par cellIs lessThan 100, note aur values sab sahi.\nChart ka Excel export abhi baaki hai - agla kaam wahi hai."
   }
  ],
- "live_version": "1.103.0"
+ "live_version": "1.104.1"
 }

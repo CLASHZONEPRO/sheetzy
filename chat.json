@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T19:14",
+ "updated": "2027-01-01T19:26",
  "messages": [
   {
    "from": "dev",
@@ -489,6 +489,12 @@
    "t": "2027-01-01T19:14",
    "bug": "",
    "text": "v1.95.1 live: note ab Excel file me jaate hain aur wapas aate hain. Export me xlsx ke andar comment part (commentsN.xml + VML drawing) khud likha jata hai, import me Excel ke comment wapas app ke note ban jate hain. Verify (live): A1 aur A2 par note -> Excel export -> file ko dobara read kiya to dono note mil gaye (A1 'Header ka note', A2 'Gopal ka note') -> wahi file app me import ki -> nayi sheet 'Sheet1 2' me dono note wapas, laal kona bhi. Screenshot: import ki hui sheet ka 'Saare note' list. Agar note likhne me koi dikkat aaye to export bina note ke ho jata hai (file kabhi kharab nahi banti)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T19:26",
+   "bug": "",
+   "text": "v1.95.1 ke note-export ka asli client test (sirf XML nahi): 3 note wali sheet (special char & <tag> \"quote\", do-line note, Hindi line) Excel export ki. (1) openpyxl se kholi - bina kisi warning ke khuli, teeno comment sahi text ke saath mile. (2) LibreOffice headless se xlsx me dobara save kiya - koi warning/repair nahi, save ke baad bhi saare comment bache. (3) LibreOffice se PDF banaya - PDF me note ka nishaan nahi aata, kyunki Calc/Excel me 'comments print' default band hota hai (setting on karne par aata hai). Matlab file Excel/Calc dono me theek khulti hai aur note dikhte hain."
   }
  ],
  "live_version": "1.95.1"

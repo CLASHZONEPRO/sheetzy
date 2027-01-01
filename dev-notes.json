@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T19:14",
+ "updated": "2027-01-01T19:26",
  "live_version": "1.95.1",
  "bugs": {
   "1": {
@@ -191,6 +191,11 @@
    "status": "done",
    "in": "1.95.1",
    "note": "Note ka xlsx round-trip: export ke baad file ke andar chhota zip reader/writer (crc32, zipRead, zipStore) se xl/commentsN.xml + vmlDrawingN.vml + sheet rels + [Content_Types] override + <legacyDrawing> joda jata hai; import me cell.c -> cell.note. Test: export -> XLSX.read me A1/A2 comment mile -> re-import me note wapas. Failure par bina note ke export (file safe)."
+  },
+  "39": {
+   "status": "done",
+   "in": "1.95.1",
+   "note": "Note export ka client-side verification: openpyxl 3.1.5 - file bina warning khuli, comments (A1/A2/A3) sahi text ke saath; LibreOffice headless xlsx->xlsx - koi warning/repair nahi, 5/5 comments bache; PDF me note print nahi hote (Calc/Excel default - comments print off). Special chars & < > \" aur multi-line note dono sahi escaped."
   }
  }
 }

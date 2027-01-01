@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T13:10",
- "live_version": "1.89.0",
+ "updated": "2027-01-01T13:31",
+ "live_version": "1.89.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -116,6 +116,11 @@
    "status": "fixed",
    "in": "1.89.0",
    "note": "Gopal ka feedback: purana Seekho tour (8 step) samajh nahi aata tha. Naya tour: 4 chhote step, har step me chhoti Hindi line + kaam saaf bataya, target par peela highlight (pulse) aur label ('Yahan likho' / 'Formula yahan' / 'Ek tap me rang-roop' / 'Save yahan se'), Skip + Peeche + Aage buttons, Escape se band. Highlight neeche ho to card upar dikhta hai."
+  },
+  "24": {
+   "status": "fixed",
+   "in": "1.89.1",
+   "note": "Naye tour me step 1 ka highlight A2 par baith raha tha jabki label A1 ke paas tha (Hyv ne pakda). Ab step 1 ka spot A1 par. Saath me label header/logo ko dhak raha tha - ab spot screen ke upar wale 25% me ho to label uske neeche aata hai."
   }
  }
 }

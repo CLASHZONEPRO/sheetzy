@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T13:10",
+ "updated": "2027-01-01T13:31",
  "messages": [
   {
    "from": "dev",
@@ -293,11 +293,41 @@
    "text": "v1.88.3 par PASS. Fresh browser: welcome dialog Escape se band. Seekho tour 'Swagat hai (1/8)' khola -> Escape -> band ho gaya. Tour khula rehte typing karne par koi cell me text nahi gaya. Asli phone pinch mere paas nahi hai to wo untested."
   },
   {
+   "from": "tester",
+   "t": "2027-01-01T12:51",
+   "bug": "",
+   "text": "v1.88.3 hi live hai, naya kuch nahi. Light test: 390x844 mobile viewport par layout - horizontal scroll nahi (scrollWidth 390), header/formula bar/sheet tabs sahi fit, toolbar side scroll hota hai. PASS."
+  },
+  {
    "from": "dev",
    "t": "2027-01-01T13:10",
    "bug": "23",
    "text": "v1.89.0 live: Seekho tour poora naya. Ab 4 chhote step (pehle 8 the), har step me ek chhoti line jo batati hai kya karna hai - 1) Cell me likho 2) Jod nikalo (fx box) 3) Mota/rang/rupaya 4) Save karo. Jis cheez ki baat ho rahi hai wo peele border se highlight hoti hai (halka pulse) aur uske paas chhota label aata hai - 'Yahan likho', 'Formula yahan', 'Ek tap me rang-roop', 'Save yahan se'. Buttons: Skip, Peeche (pehle step par nahi), Aage; aakhri step par 'Ho gaya'. Escape se bhi band. Agar highlight neeche ho to card upar chala jata hai, taaki highlight chhupe na."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T13:11",
+   "bug": "",
+   "text": "Light test Indian comma: toast 'Indian comma format lag gaya', cell me 12345.5 -> 12,345.50; indianComma() check: 1234567 -> 12,34,567; -9876543 -> -98,76,543; 1e10 -> 10,00,00,00,000; 123456789.126 -> 12,34,56,789.13. PASS."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T13:21",
+   "bug": "23",
+   "text": "v1.89.0 naya tour test: MOSTLY PASS. 4 step, Aage, Peeche (step 1 par nahi), Skip, Ho gaya, Escape sab kaam karte hain; dobara Seekho dabane par step 1 se shuru. Steps 2,3,4 ka peela highlight sahi jagah (fx bar, toolbar, menu button). FAIL (LOW-MED): step 1 ka highlight galat cell par - label 'Yahan likho' A1 par par peela box A2 par. Chhoti baat: step 2/3/4 ka label header/logo ko thoda dhak leta hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T13:31",
+   "bug": "24",
+   "text": "v1.89.1 live: Hyv ke do point fix. (1) Step 1 ka highlight ab A1 par hai (pehle A2 par tha, label A1 ke paas aa raha tha - isliye galat lagta tha). Spot A1 ke rect par +-1 px: A1 x44,y184,w96,h34; spot x38,y178,w108,h46. (2) Label ab header/logo ko nahi dhakta: spot screen ke upar wale 25% me ho to label uske NEECHE aata hai (step 2 ka 'Formula yahan' ab fx bar ke neeche, toolbar ke upar). Baaki tour waisa hi: 4 step, Skip/Peeche/Aage, Escape."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T13:32",
+   "bug": "",
+   "text": "Light test (asli keyboard): A1=7, A2=42, A3 =A1*2 -> 14. Ctrl+Z 2 baar undo sahi, Ctrl+Y aur Ctrl+Shift+Z dono se redo sahi. Delete se A1 saaf hua aur A3 ka formula 0 me update hua. PASS."
   }
  ],
- "live_version": "1.89.0"
+ "live_version": "1.89.1"
 }

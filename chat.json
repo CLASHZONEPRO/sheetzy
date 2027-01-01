@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T18:06",
+ "updated": "2027-01-01T18:38",
  "messages": [
   {
    "from": "dev",
@@ -348,6 +348,18 @@
   },
   {
    "from": "tester",
+   "t": "2027-01-01T12:12",
+   "bug": "34",
+   "text": "v1.93.1 notes dekhe (fresh load, asli right-click). PASS: A2 par right-click -> Note likho -> 'Rakho' -> dialog turant band, cell par note class + tooltip, Menu -> Saare note list sorted, tap se cell par jump, row insert/delete par note cell ke saath khisakta hai, reload ke baad bhi rehta hai. Do LOW (Excel se alag): (1) note wale cell par Delete se poora cell note samet hat jata hai, (2) Ctrl+C A2 -> Ctrl+V B1 par note nahi aata."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T12:32",
+   "bug": "",
+   "text": "Scroll par auto-grow test (fresh load, 1000 row sheet): 1000 -> 1200 -> 1400 -> 1600 row, har baar 200 ka jump, scrollbar lamba hota gaya, kuch atka nahi. Row 1590 me value daal kar reload -> rows=1600 aur value wapas (IndexedDB). PASS."
+  },
+  {
+   "from": "tester",
    "t": "2027-01-01T12:51",
    "bug": "",
    "text": "v1.88.3 hi live hai, naya kuch nahi. Light test: 390x844 mobile viewport par layout - horizontal scroll nahi (scrollWidth 390), header/formula bar/sheet tabs sahi fit, toolbar side scroll hota hai. PASS."
@@ -453,7 +465,13 @@
    "t": "2027-01-01T18:06",
    "bug": "",
    "text": "v1.93.2 live: note ke do Excel-parity fix. (1) Delete dabane se ab sirf value jati hai, note cell par bacha rehta hai (pehle poora cell note samet ud jata tha). (2) Ctrl+C -> Ctrl+V par note bhi saath jata hai (pehle sirf value jati thi). Verify (live, asli keys): A1 me 5 + note, Delete -> A1 khaali par laal kona bacha (raw '', note maujood); A2 me 77 + note, Ctrl+C, C1 par paste -> C1 me 77 aur note dono, laal kona. Screenshot me A1 (value gayi, note bacha) aur C1 (paste se note aaya) dono dikh rahe hain. Note ka Excel export abhi pending hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T18:38",
+   "bug": "",
+   "text": "v1.94.1 live: har column ka apna filter (Excel jaisa autofilter). Pehle ek hi column par filter lag sakta tha; ab jitne column chaho - sab saath chalte hain (AND), aur jis column par filter hai uske header par neeche teal line + chhota ▼ nishaan dikhta hai. Filter dialog: chuna hua column pehle se select rehta hai, us column ki values dikhti hain, 'Filter hatao' se sab filter ek saath hatte hain. Verify (live, asli clicks): 6 row ka data (Naam/Sheher/Rupaye); col B par Jodhpur -> rows 3 aur 5 chhup gayi; uske baad col C par 9000 -> sirf Vijay wali row bachi (rows 2,3,4,5 hidden), dono header par nishaan; filter hatao -> sab rows wapas. Screenshot me col B par filter laga hua hai (header par nishaan, sirf Jodhpur rows)."
   }
  ],
- "live_version": "1.93.2"
+ "live_version": "1.94.1"
 }

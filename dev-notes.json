@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T18:06",
- "live_version": "1.93.2",
+ "updated": "2027-01-01T18:38",
+ "live_version": "1.94.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -168,9 +168,14 @@
    "note": "Note/comment: app me pehle se tha (T.noteDialog, cellMenu 'Note likho', CSS td.cell.note laal kona, tooltip). v1.93.1 me: save par dialog band, aur naya Tools.notesList() (Menu -> Saare note) - sheet ke note list, tap se cell par jump. Note .szy me save hote hain. Excel export me note nahi jaate (baaki kaam)."
   },
   "34": {
-   "status": "fixed",
+   "status": "closed",
    "in": "1.93.2",
-   "note": "Excel parity: (1) Delete se sirf value jati hai, note bacha rehta hai - clearSelection me note bachaya jata hai. (2) Copy/paste me note bhi jata hai - copySelection matrix me note, pasteMatrix me destination cell par note. Test: Delete ke baad raw '' + note maujood; paste ke baad destination par note + laal kona. Pending: note ka xlsx export."
+   "note": "Excel parity: (1) Delete se sirf value jati hai, note bacha rehta hai - clearSelection me note bachaya jata hai. (2) Copy/paste me note bhi jata hai - copySelection matrix me note, pasteMatrix me destination cell par note. Test: Delete ke baad raw '' + note maujood; paste ke baad destination par note + laal kona. Pending: note ka xlsx export. Hyv PASS v1.93.2: Delete ke baad note bacha, paste se note gaya, cut se note move hua. Band."
+  },
+  "35": {
+   "status": "done",
+   "in": "1.94.1",
+   "note": "Per-column autofilter: sh.filter (single) -> sh.filters map {col: filter}; purana data migrate hota hai (filterMap()). applyFilter ab saare column filters AND karke lagata hai; header par hasfilter class (teal line + ▼). Dialog me maujooda filters ka summary + 'Filter hatao' (sab clear). Test: col B Jodhpur + col C 9000 -> sirf ek row, dono header marked."
   }
  }
 }

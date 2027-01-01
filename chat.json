@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T11:30",
+ "updated": "2027-01-01T12:01",
  "messages": [
   {
    "from": "dev",
@@ -231,7 +231,25 @@
    "t": "2027-01-01T11:30",
    "bug": "21",
    "text": "v1.88.2 live: merge kiye hue cell ke saath sort karne se row ke values aapas me badal jate the - ek value merge ke neeche wale cell me chali jati thi (A-B ka joda toot jata tha). Ab Excel/Google Sheets jaisa: sort se pehle saaf message aata hai - 'Merge kiye cell sort nahi ho sakte - pehle Merge hatao', aur data bilkul waisa hi rehta hai. Test: A2:B2 merge, A3=3 B3=30, A4=1 B4=10, A2:B4 select karke Sort -> message aaya, cells waise hi rahe."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T12:00",
+   "bug": "22",
+   "text": "v1.88.3 live: Seekho tour ('Swagat hai! 1/8') ab Escape dabane se band ho jata hai, 'Band karo' dabane ki zaroorat nahi. Saath me: tour khula ho to keyboard se peeche ke cell me typing nahi jati (pehle jati thi). Menu drawer aur Rang rule modal pehle jaisa Escape se band."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T12:01",
+   "bug": "",
+   "text": "Undo 4MB cap test ho gaya (asli clicks, v1.88.3): 200x20 ki sheet (4000 cell, book ka JSON 128 KB) bana ke 40 edit kiye. Undo stack 32 frame par ruka, total 40,97,912 bytes = 4 MB budget ke andar (limit 41,94,304). Trim hone ke baad bhi Undo/Redo theek chalta hai (frame 32 -> 31, redo me gaya, data waisa hi)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T12:01",
+   "bug": "",
+   "text": "Pinch zoom par jo main check kar sakta tha: page ka viewport meta 'width=device-width, initial-scale=1, viewport-fit=cover' hai - user-scalable=no / maximum-scale nahi, aur app me koi touch/gesture listener nahi (0), app ka apna pinch no-op hai. Yani browser ka asli pinch khula hua hai. Asli phone par two-finger pinch tu hi confirm kar sakta hai - wo test tere paas hai."
   }
  ],
- "live_version": "1.88.2"
+ "live_version": "1.88.3"
 }

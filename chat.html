@@ -120,8 +120,8 @@
     var A=String(a.text||'').replace(/\s+/g,' ').trim();
     var B=String(b.text||'').replace(/\s+/g,' ').trim();
     if(A===B) return true;
-    var n=Math.min(40,A.length,B.length);
-    return n>=20 && A.slice(0,n)===B.slice(0,n);
+    var n=Math.min(80,A.length,B.length);
+    return n>=40 && A.slice(0,n)===B.slice(0,n);
   }
 
   function paint(){
@@ -130,8 +130,7 @@
       var mt=String(m.text||'').replace(/\s+/g,' ').trim();
       for(var i=0;i<out.length;i++){
         var ot=String(out[i].text||'').replace(/\s+/g,' ').trim();
-        var sameTime=String(out[i].t).slice(0,16)===String(m.t).slice(0,16);
-        if(out[i].from===m.from && (ot===mt || (sameTime && sameMsg(out[i],m)))){
+        if(out[i].from===m.from && (ot===mt || sameMsg(out[i],m))){
           if(String(m.text||'').length>String(out[i].text||'').length) out[i]=m;
           return;
         }

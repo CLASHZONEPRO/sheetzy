@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T19:07",
+ "updated": "2027-01-01T19:14",
  "messages": [
   {
    "from": "dev",
@@ -483,7 +483,13 @@
    "t": "2027-01-01T19:07",
    "bug": "37",
    "text": "v1.94.3 live: filter reload ke baad bhi laga rehta hai. Pehle page reload par filter ka state to aata tha par rows wapas dikhne lagti thin (apply nahi hota tha). Ab grid banne par aur scroll par filter turant lagta hai. Verify (live): B column par Jodhpur filter lagaya, page reload kiya -> filter maujood, rows 3 aur 5 chhupi hui, header par nishaan (B:F). Scroll karke wapas aane par bhi wahi. Screenshot reload ke baad ka."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T19:14",
+   "bug": "",
+   "text": "v1.95.1 live: note ab Excel file me jaate hain aur wapas aate hain. Export me xlsx ke andar comment part (commentsN.xml + VML drawing) khud likha jata hai, import me Excel ke comment wapas app ke note ban jate hain. Verify (live): A1 aur A2 par note -> Excel export -> file ko dobara read kiya to dono note mil gaye (A1 'Header ka note', A2 'Gopal ka note') -> wahi file app me import ki -> nayi sheet 'Sheet1 2' me dono note wapas, laal kona bhi. Screenshot: import ki hui sheet ka 'Saare note' list. Agar note likhne me koi dikkat aaye to export bina note ke ho jata hai (file kabhi kharab nahi banti)."
   }
  ],
- "live_version": "1.94.3"
+ "live_version": "1.95.1"
 }

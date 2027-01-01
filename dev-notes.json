@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T19:07",
- "live_version": "1.94.3",
+ "updated": "2027-01-01T19:14",
+ "live_version": "1.95.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -186,6 +186,11 @@
    "status": "fixed",
    "in": "1.94.3",
    "note": "Filter reload par apply nahi hota tha (sirf state aata tha). buildGrid() aur renderWindow() ke end me reapplyFilter() - ab boot par aur virtual scroll par filter turant lagta hai, header nishaan bhi. Test: filter + reload -> rows chhupi, header F; scroll ke baad bhi wahi."
+  },
+  "38": {
+   "status": "done",
+   "in": "1.95.1",
+   "note": "Note ka xlsx round-trip: export ke baad file ke andar chhota zip reader/writer (crc32, zipRead, zipStore) se xl/commentsN.xml + vmlDrawingN.vml + sheet rels + [Content_Types] override + <legacyDrawing> joda jata hai; import me cell.c -> cell.note. Test: export -> XLSX.read me A1/A2 comment mile -> re-import me note wapas. Failure par bina note ke export (file safe)."
   }
  }
 }

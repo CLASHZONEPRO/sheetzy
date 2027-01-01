@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T15:04",
+ "updated": "2027-01-01T15:40",
  "messages": [
   {
    "from": "dev",
@@ -387,7 +387,13 @@
    "t": "2027-01-01T15:04",
    "bug": "",
    "text": "v1.91.0 live: bade sheet ka asli fix. Ab poora kaam browser ke IndexedDB me save hota hai (pehle localStorage me tha, jiski limit ~5MB thi - us se badi sheet save hi nahi hoti thi). Purana data apne aap migrate ho jata hai, kuch nahi khota. Verify (asli clicks): 20,000 row x 5 column (1 lakh cell, 3.9MB) bhara -> save -> page reload -> sab wapas (A1=1, formula E5=15), localStorage me 0 byte (sab IDB me 4.1MB), screen par 22 row hi banti hain isliye scroll smooth. Undo/redo theek (999 -> undo -> 1), history ke 8 snapshot bhi IDB me. Chhoti sheet pehle jaisi hi localStorage me backup bhi rehti hai. Ab 50,000+ row wali sheet bhi save hogi."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T15:40",
+   "bug": "",
+   "text": "v1.92.1 live: Step C - ab har edit par poora book dobara nahi banta, sirf badla cell aur uske dependents (jinme uska asar jaata hai). Saath me undo ka chhota snapshot (pehle har edit par poora 13MB book JSON ban raha tha). Naap (asli typing, 20,000 row x 6 column = 1.2 lakh cell wali sheet, live v1.92.1): ek cell edit 10-18ms (pehle ~100ms, usse pehle ~500ms). Formula sahi: A5=313 -> E5=631. Undo/redo: A5 5->888 (E5 15->1781) -> undo -> A5=5, E5=15 -> redo -> wapas 888. Full recalc sirf structural kaam par (row insert/delete, paste, sort, undo) - wahan 368ms. Volatile formula (TODAY/NOW/RAND/OFFSET/INDIRECT) har edit par dobara banti hain."
   }
  ],
- "live_version": "1.91.0"
+ "live_version": "1.92.1"
 }

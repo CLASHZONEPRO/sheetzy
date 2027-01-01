@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T15:04",
- "live_version": "1.91.0",
+ "updated": "2027-01-01T15:40",
+ "live_version": "1.92.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -146,6 +146,11 @@
    "status": "done",
    "in": "1.91.0",
    "note": "Save localStorage (~5MB limit) se IndexedDB par. Book 'sheetzy_db'/'kv' me 'book' key, history 'hist' key. Purana localStorage book pehli load par IDB me migrate hota hai. Chhoti (<1.5MB) sheet ka localStorage backup bhi rehta hai, badi par LS copy hata di jati hai. Test: 1 lakh cell (3.9MB) save + reload = data intact; undo/history theek."
+  },
+  "30": {
+   "status": "done",
+   "in": "1.92.1",
+   "note": "Incremental recalc: Engine.recalcFrom() - dep index (formula ke refs) se dirty set nikalta hai, sirf wahi cells dobara. Full recalc ab sirf structural ops par. Saath me pushUndoCell() - single cell edit par chhota undo entry (poora book stringify nahi). Naap 1.2 lakh cell sheet par: edit 10-18ms (pehle 100ms, uske pehle ~500ms). Undo/redo dono test kiye."
   }
  }
 }

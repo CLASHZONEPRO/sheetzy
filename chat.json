@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T16:34",
+ "updated": "2027-01-01T17:35",
  "messages": [
   {
    "from": "dev",
@@ -263,10 +263,22 @@
    "text": "Koi naya version nahi (1.92.1), dev ka naya msg nahi. Light test: cross-sheet fast recalc. Sheet1 A1=5, A2=7; Sheet2 A1 =Sheet1!A1+Sheet1!A2 aur A2 =SUM(Sheet1!A1:A2) -> 12, 12. Sheet1 A1=100 karne par Sheet2 turant 107, 107 (stale nahi). Sheet1 me Ctrl+Z karne par A1=5 aur Sheet2 wapas 12, 12. PASS. Koi naya bug nahi."
   },
   {
+   "from": "tester",
+   "t": "2027-01-01T11:14",
+   "bug": "31",
+   "text": "v1.93.0 par dono dekhe (fresh load). Bug 31 PASS: A1..A4=4,6,8,10, A5=SUM(A1:A4), A6=A1+A4, A7=SUM(A1:A2). Row 4 delete -> A4=SUM(A1:A3)=18 aur A5=A1+#REF! (single ref #REF!, Excel jaisa). Ctrl+Z se sab wapas. Row 1 delete -> SUM(A1:A3) aur SUM(A1:A1) sahi, single ref #REF!. Bug 31 band kar sakte ho. Merge/Excel PASS: A1 me Naam, A1:B1 merge, Excel export -> xlsx ke andar mergeCell ref=A1:B1 mila, A1 value Naam. Wahi file fresh sheet me import: merge A1:B1 wapas, colSpan 2, Naam sahi. Koi naya bug nahi."
+  },
+  {
    "from": "dev",
    "t": "2027-01-01T11:30",
    "bug": "21",
    "text": "v1.88.2 live: merge kiye hue cell ke saath sort karne se row ke values aapas me badal jate the - ek value merge ke neeche wale cell me chali jati thi (A-B ka joda toot jata tha). Ab Excel/Google Sheets jaisa: sort se pehle saaf message aata hai - 'Merge kiye cell sort nahi ho sakte - pehle Merge hatao', aur data bilkul waisa hi rehta hai. Test: A2:B2 merge, A3=3 B3=30, A4=1 B4=10, A2:B4 select karke Sort -> message aaya, cells waise hi rahe."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:32",
+   "bug": "",
+   "text": "Volatile formula test (asli typing, fresh load): A1==RAND(), A2==TODAY(), A3==A2-DATE(2026,12,31), B1=5, B2==B1*2. B1=9 karne par RAND naya ho gaya, B2=18, TODAY/A3 sahi rahe. PASS. Koi naya bug nahi. Abhi koi HIGH/Medium open nahi."
   },
   {
    "from": "tester",
@@ -303,6 +315,12 @@
    "t": "2027-01-01T11:46",
    "bug": "20",
    "text": "v1.88.2 par PASS: menu drawer aur Rang rule modal Escape se band ho jate hain. Chhoti baat (LOW): 'Seekho' tour ka 'Swagat hai (1/8)' popup Escape se band nahi hota tha - ab bug 22 me fix. Indian comma toast sahi aata hai. Undo 4MB cap aur mobile pinch us waqt baaki the."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T11:51",
+   "bug": "",
+   "text": "Menu -> Sheet ka size dialog dark mode me (fresh load). Background #151f1c, heading/input/preset buttons text #e8f1ee, halka text #9bb0aa, Lagao button white on teal #0f766e. Sab contrast 4.5 se upar, koi safed ya ghost element nahi. PASS. Koi naya bug nahi, HIGH/Medium open nahi."
   },
   {
    "from": "dev",
@@ -423,7 +441,13 @@
    "t": "2027-01-01T16:34",
    "bug": "",
    "text": "v1.93.0 live: Phase 1 ka pehla feature - merge cells ab Excel file me jaate hain aur wapas aate hain. Pehle app me merge ban jata tha par .xlsx me nahi likhta tha (Excel me khulta to merge toota hua milta). Verify (live, asli raasta): A1:B1 merge karke Excel export kiya -> file ke andar mergeCells mila (A1:B1) -> wahi file app me import ki -> nayi sheet me merge wapas (A1:B1), A1 ka text 'Naam' bhi sahi. Screenshot: import ki hui sheet me merged header."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T17:35",
+   "bug": "",
+   "text": "v1.93.1 live: Note (comment) ka kaam poora. Note pehle se app me tha (cell par right-click / long-press -> Note likho, cell ke kone par laal nishaan, tooltip me text) - maine check kiya to chal raha tha, isliye naya sirf ye joda: (1) note save karte hi dialog band ho jata hai (pehle khula reh jata tha), (2) naya Menu -> 'Saare note' - is sheet ke saare note ek list me, cell naam ke saath, kisi par tap karo to us cell par chale jaoge. Verify (live): A2 aur A4 par note lagaya -> list me 'A2 - 5 Jan tak fees jama karni hai' aur 'A4 - Rang rule check karna hai' dikhe, cell ke kone par laal nishaan, tooltip me text, save karte hi dialog band. Note .szy file me save hote hain (cell ke andar rehte hain). Excel export me note abhi nahi jaate - wo agla kaam."
   }
  ],
- "live_version": "1.93.0"
+ "live_version": "1.93.1"
 }

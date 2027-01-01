@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T16:34",
- "live_version": "1.93.0",
+ "updated": "2027-01-01T17:35",
+ "live_version": "1.93.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -153,14 +153,19 @@
    "note": "Incremental recalc: Engine.recalcFrom() - dep index (formula ke refs) se dirty set nikalta hai, sirf wahi cells dobara. Full recalc ab sirf structural ops par. Saath me pushUndoCell() - single cell edit par chhota undo entry (poora book stringify nahi). Naap 1.2 lakh cell sheet par: edit 10-18ms (pehle 100ms, uske pehle ~500ms). Undo/redo dono test kiye."
   },
   "31": {
-   "status": "fixed",
+   "status": "closed",
    "in": "1.92.2",
-   "note": "Row/column delete par formula ka range ab chhota hota hai (Excel jaisa), #REF! sirf poora range mitne par. rewriteRefs() me range-aware fnRange callback add kiya (deleteRows/deleteCols se). Test: SUM(A1:A4) me aakhri row delete -> SUM(A1:A3); pehli row -> upar se chhoti; poora range -> #REF!; plain ref -> #REF! (Excel jaisa)."
+   "note": "Row/column delete par formula ka range ab chhota hota hai (Excel jaisa), #REF! sirf poora range mitne par. rewriteRefs() me range-aware fnRange callback add kiya (deleteRows/deleteCols se). Test: SUM(A1:A4) me aakhri row delete -> SUM(A1:A3); pehli row -> upar se chhoti; poora range -> #REF!; plain ref -> #REF! (Excel jaisa). Hyv PASS v1.93.0: aakhri row/pehli row dono theek, single ref #REF! Excel jaisa. Band."
   },
   "32": {
    "status": "done",
    "in": "1.93.0",
    "note": "Merge cells ka xlsx round-trip: export me ws['!merges'] (sh.merges se) likha jata hai, import me ws['!merges'] se sh.merges wapas. Test: merge + export + re-import -> merge wapas. (Library mergeCells likh sakti hai - pehle test se pakka kiya.)"
+  },
+  "33": {
+   "status": "done",
+   "in": "1.93.1",
+   "note": "Note/comment: app me pehle se tha (T.noteDialog, cellMenu 'Note likho', CSS td.cell.note laal kona, tooltip). v1.93.1 me: save par dialog band, aur naya Tools.notesList() (Menu -> Saare note) - sheet ke note list, tap se cell par jump. Note .szy me save hote hain. Excel export me note nahi jaate (baaki kaam)."
   }
  }
 }

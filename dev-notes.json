@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T22:40",
- "live_version": "1.106.0",
+ "updated": "2027-01-01T22:46",
+ "live_version": "1.107.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -240,7 +240,12 @@
   "48": {
    "status": "done",
    "in": "1.106.0",
-   "note": "XLSX import extras: xlsxExtras(wb) - sheet XML se <pane xSplit/ySplit> -> sh.freezeRow/N, freezeCol/N; <conditionalFormatting sqref> + cfRule (cellIs lt/gt/eq, containsText, containsBlanks) -> sh.cf, rang styles.xml ke <dxfs> se (fgColor -> bg, color -> fc). sqrefToRange() A1:B2 parse karta hai. Unsupported cf types chhod diye jaate hain."
+   "note": "XLSX import extras: xlsxExtras(wb) - sheet XML se -> sh.freezeRow/N, freezeCol/N; + cfRule (cellIs lt/gt/eq, containsText, containsBlanks) -> sh.cf, rang styles.xml ke se (fgColor -> bg, color -> fc). sqrefToRange() A1:B2 parse karta hai. Unsupported cf types chhod diye jaate hain."
+  },
+  "49": {
+   "status": "done",
+   "in": "1.107.0",
+   "note": "CF manager + databar/scale/icon round-trip: T.cfManager() list (sh.cf + sh.databars, per-rule Hatao, add buttons for 4 types). Export: addExtrasToXlsx me db[] -> cfRule dataBar/colorScale/iconSet (3TrafficLights1, percent 0/33/67). Import: xlsxExtras me dataBar -> {color+'59'}, colorScale -> {type:scale, colors[]}, iconSet -> {type:icons, shape circle/tri}; readXLSX2 me sh.databars = exF.db."
   }
  }
 }

@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T23:54",
- "live_version": "1.110.2",
+ "updated": "2027-01-02T00:01",
+ "live_version": "1.111.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -255,7 +255,12 @@
   "51": {
    "status": "done",
    "in": "1.110.2",
-   "note": "Freeze rows scroll bug: renderWindow ab frozen rows ko alag <thead id=frozenHead> me render karta hai (frozenHeadEl + renderFrozenRows), hamesha rows 1..freezeRowN, aur tbody from=1+frzN. Sticky tbody td row ke andar hi rukta tha isliye gayab hota tha; thead cell table tak sticky hota hai. rownum th ko inline top/left/z-index diya (warna thead th top:0 par chadh jata tha). Non-virt path bhi same."
+   "note": "Freeze rows scroll bug: renderWindow ab frozen rows ko alag me render karta hai (frozenHeadEl + renderFrozenRows), hamesha rows 1..freezeRowN, aur tbody from=1+frzN. Sticky tbody td row ke andar hi rukta tha isliye gayab hota tha; thead cell table tak sticky hota hai. rownum th ko inline top/left/z-index diya (warna thead th top:0 par chadh jata tha). Non-virt path bhi same."
+  },
+  "52": {
+   "status": "done",
+   "in": "1.111.0",
+   "note": "Chart live-link export: chartSerXml ab ctx {sheet,r,useRefs} leta hai - c:tx/c:cat/c:val me c:strRef/c:numRef + c:f (xlSheetRef se sheet naam quote, Engine.numToCol se column). useRefs tab jab pehla column text ho aur series count = (c2-c1). Cache (strCache/numCache) saath. Literal path fallback bana hua hai."
   }
  }
 }

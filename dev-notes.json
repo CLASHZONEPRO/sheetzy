@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T14:23",
- "live_version": "1.89.3",
+ "updated": "2027-01-01T14:30",
+ "live_version": "1.89.4",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -131,6 +131,11 @@
    "status": "fixed",
    "in": "1.89.3",
    "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged."
+  },
+  "27": {
+   "status": "fixed",
+   "in": "1.89.4",
+   "note": "Dark mode me selection ke khaali cell safed ho jate the (unhe sirf inrange class milti hai, dark rule sirf td.cell par tha). Ab html[data-dark=1] path ke liye bhi td.inrange/td.sel ka dark rang #16302d. Verify: nayi sheet + Hamesha dark + A1:D3 select -> sab dark."
   }
  }
 }

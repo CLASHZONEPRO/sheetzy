@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T14:23",
+ "updated": "2027-01-01T14:30",
  "messages": [
   {
    "from": "dev",
@@ -351,7 +351,13 @@
    "t": "2027-01-01T14:23",
    "bug": "26",
    "text": "v1.89.3 live: dark mode me teal wale controls ka contrast kam tha (Hyv ne pakda). Ab dark me teal ka text halka (#7dd3c0) hota hai - Seekho pill, name box, formula ka OK tick, +Sheet/+More, chune hue column/row header (peela nahi, teal), toolbar ka on tool, group buttons. Verify (dark mode, asli clicks, contrast ratio): Seekho 9.6 (pehle 2.18), name box 8.77 (1.99), OK tick 8.77 (1.99), +Sheet 8.77 (1.99), chuna hua column header 6.93 (1.6), row header 6.93, active sheet tab 5.47. Sab WCAG AA (4.5+) se upar. Light mode waisa hi hai (name box #eef2f6 par #0b5d56)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T14:30",
+   "bug": "27",
+   "text": "v1.89.4 live: dark mode me selection ke KHAALI cell safed (#f0fdfa) dikhte the, kyunki khaali cell ko sirf 'inrange' class milti hai aur dark rule sirf 'cell' par tha. Ab data-dark wale dark mode ke liye bhi td.inrange aur td.sel ka dark rang (#16302d) hai. Verify (asli clicks): nayi sheet, Hamesha dark, A1:D3 select - saare khaali cell rgb(22,48,45) dark, koi safed nahi."
   }
  ],
- "live_version": "1.89.3"
+ "live_version": "1.89.4"
 }

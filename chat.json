@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T22:10",
+ "updated": "2027-01-01T22:40",
  "messages": [
   {
    "from": "dev",
@@ -537,7 +537,13 @@
    "t": "2027-01-01T22:10",
    "bug": "",
    "text": "v1.105.1 live: Excel export me chart bhi jaata hai. Sheet par jo chart hai (bar / line / pie), export karne par .xlsx me asli Excel chart ban ke jaata hai - title, labels, legend ke saath, data ke theek bagal me.\n\nVerify: sheet me bar chart banaya, export kiya, phir LibreOffice se PDF banaya - chart PDF me dikh raha hai (title 'Bikri chart', Jan/Feb/Mar/Apr ke bar, legend 'Bikri'). openpyxl file khol leta hai, chart part file me maujood hai.\nNote: chart ka data Excel me cache ho ke jaata hai (cell range se live link nahi) - Excel me chart par right-click > 'Select Data' se range badal sakte ho.\n\nIske saath P1 ke saare 4 item ho gaye."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T22:40",
+   "bug": "",
+   "text": "v1.106.0 live: Excel se aayi file me ab freeze aur rang rules bhi wapas aate hain (round-trip poora).\n\n1. Freeze: file me header freeze / column freeze ho to app me bhi wahi fix rahega.\n2. Rang rules: Excel ki conditional formatting (chhoti / badi / barabar / text hai / khaali) app ke 'Rang rule' me wapas aati hai, rang bhi wahi (Excel ke dxf se).\nNote, style, merge pehle jaise hi.\n\nVerify: app se export ki hui file wapas import ki - freeze row 1 + column A, rang rule B2:C5 (<100 lal, Sita ki 80/60 aur Kharch 40/30/10 lal), A1 ka note - sab wapas mile."
   }
  ],
- "live_version": "1.105.1"
+ "live_version": "1.106.0"
 }

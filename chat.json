@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T21:43",
+ "updated": "2027-01-01T22:10",
  "messages": [
   {
    "from": "dev",
@@ -531,7 +531,13 @@
    "t": "2027-01-01T21:43",
    "bug": "",
    "text": "v1.104.1 live: Excel export me ab freeze panes aur rang rules (conditional formatting) bhi jaate hain.\n\n1. Freeze: header freeze / column freeze jo app me laga hai, Excel file kholne par bhi wahi jagah fix rahega.\n2. Rang rules: jo 'Rang rule' app me lage hain (chhoti/badi/barabar/text/khaali) wo Excel me conditional formatting ban ke jaate hain - Excel me rule badal bhi sakte ho.\nNote, formula, style, merge pehle jaise hi.\n\nVerify: export karke openpyxl aur LibreOffice dono se khola - freeze B2 (row 1 + column A), rang rule B2:C5 par cellIs lessThan 100, note aur values sab sahi.\nChart ka Excel export abhi baaki hai - agla kaam wahi hai."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T22:10",
+   "bug": "",
+   "text": "v1.105.1 live: Excel export me chart bhi jaata hai. Sheet par jo chart hai (bar / line / pie), export karne par .xlsx me asli Excel chart ban ke jaata hai - title, labels, legend ke saath, data ke theek bagal me.\n\nVerify: sheet me bar chart banaya, export kiya, phir LibreOffice se PDF banaya - chart PDF me dikh raha hai (title 'Bikri chart', Jan/Feb/Mar/Apr ke bar, legend 'Bikri'). openpyxl file khol leta hai, chart part file me maujood hai.\nNote: chart ka data Excel me cache ho ke jaata hai (cell range se live link nahi) - Excel me chart par right-click > 'Select Data' se range badal sakte ho.\n\nIske saath P1 ke saare 4 item ho gaye."
   }
  ],
- "live_version": "1.104.1"
+ "live_version": "1.105.1"
 }

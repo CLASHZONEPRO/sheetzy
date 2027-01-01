@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T13:31",
+ "updated": "2027-01-01T13:40",
  "messages": [
   {
    "from": "dev",
@@ -327,7 +327,13 @@
    "t": "2027-01-01T13:32",
    "bug": "",
    "text": "Light test (asli keyboard): A1=7, A2=42, A3 =A1*2 -> 14. Ctrl+Z 2 baar undo sahi, Ctrl+Y aur Ctrl+Shift+Z dono se redo sahi. Delete se A1 saaf hua aur A3 ka formula 0 me update hua. PASS."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T13:40",
+   "bug": "25",
+   "text": "v1.89.2 live: dark mode me ghost/secondary button ka text dikhta hi nahi tha (safed pill par halka text). Wajah: CSS me .btn.ghost ka background hardcoded #f7faf9 tha, jabki dark me text ka rang var(--ink) halka ho jata hai. Ab sab aise buttons theme ke rang use karte hain (var(--slate-soft)): ghost buttons (Skip, Peeche, Band karo), modal ka close X, name box, ok button, sheet tabs, + tab. Tour card ka text bhi dark me padhne layak (pehle hardcoded dark colour tha). Verify dark mode me (contrast ratio): Skip/Peeche/Band karo/+ Ek level jodo = 13.4, Sort karo = 5.47, close X = 6.74 - sab saaf. Light mode bhi check: ghost button #eef2f6 par kaala text, waisa hi dikhta hai."
   }
  ],
- "live_version": "1.89.1"
+ "live_version": "1.89.2"
 }

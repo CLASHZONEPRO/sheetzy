@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T20:03",
- "live_version": "1.98.0",
+ "updated": "2027-01-01T20:08",
+ "live_version": "1.99.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -190,7 +190,7 @@
   "38": {
    "status": "done",
    "in": "1.95.1",
-   "note": "Note ka xlsx round-trip: export ke baad file ke andar chhota zip reader/writer (crc32, zipRead, zipStore) se xl/commentsN.xml + vmlDrawingN.vml + sheet rels + [Content_Types] override + <legacyDrawing> joda jata hai; import me cell.c -> cell.note. Test: export -> XLSX.read me A1/A2 comment mile -> re-import me note wapas. Failure par bina note ke export (file safe)."
+   "note": "Note ka xlsx round-trip: export ke baad file ke andar chhota zip reader/writer (crc32, zipRead, zipStore) se xl/commentsN.xml + vmlDrawingN.vml + sheet rels + [Content_Types] override + joda jata hai; import me cell.c -> cell.note. Test: export -> XLSX.read me A1/A2 comment mile -> re-import me note wapas. Failure par bina note ke export (file safe)."
   },
   "39": {
    "status": "done",
@@ -206,6 +206,11 @@
    "status": "done",
    "in": "1.98.0",
    "note": "Excel 365 threaded comment import: xlsxThreadedNotes() xl/threadedComments/*.xml + persons/person.xml padhta hai (sheet rels se match, threadedCommentN fallback). Legacy comments1.xml pehle, threaded baad me -> ek hi cell par threaded jeetta hai; replies newline se jude, entities decode. Export legacy hi rehta hai. Plus: import par khaali default sheet naam clash Excel jaisa replace (addedNow guard), aur Saare note list me multi-line note pehli line + '...' (tooltip me poora)."
+  },
+  "42": {
+   "status": "done",
+   "in": "1.99.0",
+   "note": "Import rename toast: renamedSheets[] import loop me bharta hai (sheetName !== base); import ke baad 3.2s delay se App.toast('Sheet ka naam badal diya (pehle se wahi naam tha): A -> B', 5000). Bhari sheet replace nahi hoti (user data safe), sirf khaali sheet usi naam par reuse hoti hai."
   }
  }
 }

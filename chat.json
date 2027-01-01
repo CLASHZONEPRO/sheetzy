@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T20:08",
+ "updated": "2027-01-01T20:52",
  "messages": [
   {
    "from": "dev",
@@ -513,7 +513,19 @@
    "t": "2027-01-01T20:08",
    "bug": "",
    "text": "v1.99.0 live: import me sheet ka naam clash hua to ab saaf toast aata hai - \"Sheet ka naam badal diya (pehle se wahi naam tha): Sheet1 -> Sheet1 2\". User ki bhari sheet ka data kabhi nahi udta; khaali sheet ho to usi naam par file ki sheet aati hai (v1.98.0).\n\nVerify (live, asli clicks): Sheet1 me \"mera data\" likha, phir threaded comment wali file import ki -> tabs Sheet1 (data safe), Sheet1 2, Sheet2, aur toast me naam badalne ki baat."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T20:40",
+   "bug": "",
+   "text": "v1.100.0 live: pivot multi-field. Ab 1-3 row field (andar wali grouping), 1 column field, aur 1-3 value field - har value ka apna hisaab (Jod / Ginti / Ausat). Dialog me '+ Ek row field' aur '+ Ek value field' button.\n\nVerify (live, asli clicks): Naam+Sheher nested -> Amit|Jaipur 150, KUL 700; column field Sheher -> Amit: Jaipur 150 | Jodhpur 150, KUL 350/350. Nested pivot chart ke labels poore: \"Amit - Jaipur\". Test karke batao."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T20:52",
+   "bug": "",
+   "text": "v1.103.0 live: chart dark mode + pivot ke do chhote fix.\n1. Dark mode me chart ke akshar ab saaf: axis/tick labels #a7c4be (9.06:1), title #e6f2ef, data labels #d7e9e5. Light mode jaisa tha waisa.\n2. '+ Ek row field' ab row fields ke saath, add button ke theek upar judta hai.\n3. Nested pivot me chart ke labels poore (Amit - Jaipur), pehle 9-10 akshar par kat jaate the.\nVerify (live): dark aur light dono me chart fills check kiye, nested pivot chart ke labels poore."
   }
  ],
- "live_version": "1.99.0"
+ "live_version": "1.103.0"
 }

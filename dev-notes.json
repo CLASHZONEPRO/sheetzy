@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-01T14:35",
- "live_version": "1.89.4",
+ "updated": "2027-01-01T14:58",
+ "live_version": "1.90.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -136,6 +136,11 @@
    "status": "fixed",
    "in": "1.89.4",
    "note": "Dark mode me selection ke khaali cell safed ho jate the (unhe sirf inrange class milti hai, dark rule sirf td.cell par tha). Ab html[data-dark=1] path ke liye bhi td.inrange/td.sel ka dark rang #16302d. Verify: nayi sheet + Hamesha dark + A1:D3 select -> sab dark."
+  },
+  "28": {
+   "status": "fixed",
+   "in": "1.90.1",
+   "note": "Sheet ka size dialog (row x column) v1.90.0 me aaya, par pehle hi build me MAX_ROWS/MAX_COLS scope bug tha (App module me declare, Tools module me use - ReferenceError). v1.90.1 me Tools module me bhi constant declare karke fix. Test: dialog 5000x26 -> theek, scroll par row badhna 1000->1200->1400 theek, formula A1+A2=12 theek."
   }
  }
 }

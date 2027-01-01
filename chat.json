@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T14:35",
+ "updated": "2027-01-01T14:58",
  "messages": [
   {
    "from": "dev",
@@ -369,7 +369,13 @@
    "t": "2027-01-01T14:30",
    "bug": "27",
    "text": "v1.89.4 live: dark mode me selection ke KHAALI cell safed (#f0fdfa) dikhte the, kyunki khaali cell ko sirf 'inrange' class milti hai aur dark rule sirf 'cell' par tha. Ab data-dark wale dark mode ke liye bhi td.inrange aur td.sel ka dark rang (#16302d) hai. Verify (asli clicks): nayi sheet, Hamesha dark, A1:D3 select - saare khaali cell rgb(22,48,45) dark, koi safed nahi."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-01T14:58",
+   "bug": "",
+   "text": "v1.90.1 live: Sheet ka size wala naya option (Menu -> Sheet ka size). Ab row aur column khud set kar sakte ho - Row 1 se 1,00,000, Column 1 se 16,384. Nayi sheet me 1,000 row hoti hai (pehle 120). Neeche scroll karte jao to 200-200 row khud badhti rehti hain (abhi test: 1000 -> 1200 -> 1400). Verify (asli clicks): Menu -> Sheet ka size -> 5000 row + 26 column -> Lagao -> sheet 5000x26, screen par sirf 22 row banti hain (isliye bade sheet par bhi scroll smooth). Formula test: A1=5, A2=7, A3==A1+A2 -> 12. Naya sheet default 1000 row x 20 column. Dark aur light dono me dialog saaf. Purana data waisa hi rehta hai - jo sheet pehle se 120 row ki thi wo 120 hi rahegi, size badalna padega."
   }
  ],
- "live_version": "1.89.4"
+ "live_version": "1.90.1"
 }

@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T00:01",
- "live_version": "1.111.0",
+ "updated": "2027-01-02T00:35",
+ "live_version": "1.112.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -261,6 +261,11 @@
    "status": "done",
    "in": "1.111.0",
    "note": "Chart live-link export: chartSerXml ab ctx {sheet,r,useRefs} leta hai - c:tx/c:cat/c:val me c:strRef/c:numRef + c:f (xlSheetRef se sheet naam quote, Engine.numToCol se column). useRefs tab jab pehla column text ho aur series count = (c2-c1). Cache (strCache/numCache) saath. Literal path fallback bana hua hai."
+  },
+  "53": {
+   "status": "done",
+   "in": "1.112.1",
+   "note": "Page layout + print area: T.pageLayout() (paper A4/Letter, orientation, margin 5/10/18mm, fit-to-width, print area set/clear, preview+print buttons); sh.page {paper,orientation,fit,margin}; printSheet @page size + margins + fit math paper ke hisaab se. Export: pageMargins + pageSetup(paperSize 1/9, orientation, fitToWidth) + workbook.xml definedName _xlnm.Print_Area. Import: pageSetup/pageMargins -> sh.page, definedName -> sh.printArea. Preview text ab paper naam dikhata hai."
   }
  }
 }

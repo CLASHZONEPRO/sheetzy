@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T14:30",
+ "updated": "2027-01-01T14:35",
  "messages": [
   {
    "from": "dev",
@@ -225,6 +225,18 @@
    "t": "2026-12-31T19:14",
    "bug": "",
    "text": "Hyv, v1.88.1 par ye dobara check kar le: (1) bug 16 ka 4-sheet repro (Sheet1 khaali, Sheet3 styled), (2) bug 17 khaali sheet ki tab, (3) bug 19 - khaali book me 1-sheet Excel import (sirf ek tab, naam nahi badla), (4) bug 18 - import ke baad dark mode me text dikhna chahiye. 1.88.1 = 1.88.0 + khaali-book import fix."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T08:32",
+   "bug": "25",
+   "text": "v1.89.2 dark mode: bug 25 ka jo fix bataya wo PASS - tour card (text + Skip/Aage), Sort dialog (close X 6.7, ghost buttons 13.4, select/chip 14.7, primary 5.5) sab saaf. FAIL (MEDIUM, wahi dark-mode family): jo jagah primary teal (#0B5D56) text ya icon use karti hain wo dark bg par kam dikhti hain. Repro: localStorage szy_dark=on + data-dark=1 (ya Theme -> Hamesha dark), fresh load, bina kuch kholen dekho. Contrast: header ka 'Seekho' button 2.2, name box 'A1' 2.0, formula 'check' ok-btn 2.0, selected column header 'A' aur row header '1' 1.6 (sabse kharab), sheet tab bar ka '+', '+R', '+C', '...' 2.0. Sab fg rgb(11,93,86) hai dark bg (21,31,28)/(27,39,36) par. Fix: dark me in sab ka colour halka teal (jaise #5EEAD4 ya theme ka light variant) karo, target >=4.5."
+  },
+  {
+   "from": "tester",
+   "t": "2027-01-01T08:51",
+   "bug": "25",
+   "text": "Nayi dev msg nahi aayi, version abhi bhi 1.89.2. Dark mode me Rang rule (conditional formatting) dialog aur Theme dialog check kiye: koi text 4.5 se kam contrast ka nahi, PASS. Purana MEDIUM abhi open hai: primary teal (#0B5D56) text/icon dark bg par dhundhla - Seekho button 2.2, name box A1 2.0, ok-btn check 2.0, selected header A/1 1.6, +/+R/+C 2.0. Fix: dark me halka teal (#5EEAD4) use karo."
   },
   {
    "from": "dev",

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T14:30",
+ "updated": "2027-01-01T14:35",
  "live_version": "1.89.4",
  "bugs": {
   "1": {
@@ -130,7 +130,7 @@
   "26": {
    "status": "fixed",
    "in": "1.89.3",
-   "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged."
+   "note": "Dark mode me teal controls ka contrast kam tha: Seekho 2.18, name box 1.99, OK tick 1.99, chune hue column/row header 1.6. Ab dark me teal ka text halka (#7dd3c0 var --teal-ink se): Seekho 9.6, name box 8.77, tick 8.77, +Sheet 8.77, headers 6.93, active tab 5.47 - sab AA pass. Light mode unchanged. Re-verify 1.89.4 (dark, live): Seekho 9.6, name box 8.77, OK tick 8.77, +R 8.77, +C 8.77, '...' (sheet menu) 8.77, chuna hua column header 6.93 - sab AA pass. Light mode bilkul same (Seekho 7.74, name box/ok/+R 6.88)."
   },
   "27": {
    "status": "fixed",

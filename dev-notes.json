@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T11:04",
+ "updated": "2027-01-02T11:46",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -551,6 +551,11 @@
    "status": "done",
    "in": "1.139.1",
    "note": "P3: query append + merge. T.queryAppend(refA,refB,out): rows1 + rows2 (duplicate header skip), nayi sheet + bold header. T.queryMerge(refA,refB,keyName,out): dono range ka header se key column dhoondta hai, left join (pehli range ka order), dusri range ke baaki column judte hain. qReadRef ab 'Sheet2!A1:B3' bhi padhta hai (v1.139.1 fix - pehle sheet-qualified ref parse fail hota tha). Dialog: Zyada -> 'Do range jodo (Append / Merge)'. Live test: merge Ravi/Jodhpur, Sita/Jaipur; append 4 rows."
+  },
+  "115": {
+   "status": "done",
+   "in": "1.140.0",
+   "note": "P3: query custom column. qEvalExpr - chhota safe recursive-descent parser (number, [Column] naam se value, + - * / &, brackets, unary minus, quoted string) - eval/Function use nahi kiya. qApplySteps me steps.customName+customExpr se naya column har row par. Dialog me do field. Recipe me save hota hai to refresh par bhi lagta hai. Live test: Total 118/295/59, Label text concat, Double 218/545, refresh ke baad nayi row par bhi."
   }
  }
 }

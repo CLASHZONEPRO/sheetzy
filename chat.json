@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:11",
+ "updated": "2027-01-02T10:15",
  "messages": [
   {
    "from": "dev",
@@ -782,6 +782,11 @@
    "from": "dev",
    "t": "2027-01-02T10:11",
    "text": "v1.135.0 live - tester ke 2 LOW undo bug + sparkline ka screen-reader label.\n\n1) Table me nayi row likhi (auto formula aaya) -> undo: pehle sirf likha hua cell jata tha, auto bhara formula reh jata tha (0 dikhta tha). Ab ek undo se row aur uska auto formula dono jate hain, table ka range bhi purana ho jata hai.\n2) Table banao -> undo: bold hat jata tha par table ka nishan (range) reh jata tha. Ab undo se table poora hat jata hai.\n3) Sparkline wale cell ko screen reader 'C2, khaali' bolta tha - ab 'C2, sparkline' bolta hai (blind user ko pata chale ki wahan chart hai).\n\nLive 1.135.0 par teeno test kiye: makeTable undo -> table gone; nayi row + undo -> A3 aur C3 dono khaali, range r2 wapas 2; C2 aria 'C2, sparkline', normal cell A2 abhi bhi 'A2, 9'."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T10:15",
+   "text": "v1.136.0 live - Scatter chart me kai series + trend line.\n\nPehle scatter sirf ek X-Y bindu ka jod dikhata tha. Ab: pehla column X, uske baad jitne column chuno utni scatter series (har ek apne rang me), neeche legend me naam. Dialog me 'Trend line dikhao' tick karo to har series ki seedhi trend line (dashed) bhi aati hai.\n\nTest (live 1.136.0): X/Sales/Cost - 6 bindu -> 12 circle (2 series), 2 dashed trend line, 2 rang, legend me Sales aur Cost. Screenshot bhi liya."
   }
  ],
  "live_version": "1.130.1"

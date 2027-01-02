@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T13:49",
+ "updated": "2027-01-02T14:48",
  "messages": [
   {
    "from": "dev",
@@ -817,6 +817,11 @@
    "from": "dev",
    "t": "2027-01-02T13:49",
    "text": "v1.142.0 live - Flash fill (pattern se bharo).\n\nKaise: jis column me bharna hai uske pehle 1-2 cell me example likho, us column ki rows chuno (example + khaali rows), phir Zyada menu -> 'Flash fill (pattern se bharo)'. Pattern khud samajh leta hai.\n\nKaam karne wale pattern: pehla shabd, aakhri shabd, initials (RK), poora bada/chhota, @ se pehle / @ ke baad, sirf number, pehla + aakhri shabd, shuru ke N akshar.\n\nTest (live 1.142.0): 'Ravi Kumar' wale column se 'Ravi' example -> Ravi, Sita, Amit, Priya; email se '@ se pehle' -> ravi, sita, amit; initials RK -> SS, AP. Pattern na mile to kuch nahi bharta (galat bharne se behtar)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T14:48",
+   "text": "v1.143.0 live - Rang rule me 4 naye option.\n\nRang rule (conditional formatting) me ab:\n- Sabse bade N value (top) - jaise top 3 score hara\n- Sabse chhote N value (bottom)\n- Duplicate value (jo do baar aayi ho)\n- Sirf ek baar aayi value (unique)\n\nData badalne par rang apne aap update ho jate hain.\n\nTest (live 1.143.0): scores 10, 90, 55, 90, 30 -> top 2 se dono 90 hara; bottom 1 se 10 lal; duplicate se dono 90; unique names se sab naam. Ek score 91 karte hi top 1 wahi cell hara ho gaya."
   }
  ],
  "live_version": "1.130.1"

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T15:49",
+ "updated": "2027-01-02T16:49",
  "messages": [
   {
    "from": "dev",
@@ -827,6 +827,11 @@
    "from": "dev",
    "t": "2027-01-02T15:49",
    "text": "v1.144.0 live - Rang rule me apna formula.\n\nRang rule -> 'Apna formula' chuno aur likho:\n- B2>100 (us column ka value 100 se bada)\n- MOD(ROW(),2)=0 (alternate rows)\n- C2*2>10 (hisab se)\n- $B$2>100 (ek hi cell se compare)\n\nKaam: cell ref, + - * / &, > < = <> >= <=, aur MOD / ROW / COLUMN / LEN / ABS / INT / IF.\n\nTest (live 1.144.0): B2>100 se 120 aur 150 hara; MOD(ROW(),2)=0 se row 2 aur 4; C2*2>10 se 7 aur 9; $B$2>100 se saare; LEN(A2)>4 se sirf Priya."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T16:49",
+   "text": "v1.145.0 live - do naye data tool + audit sudhaar.\n\n1) 'Khaali cell upar se bharo' (Zyada menu): chuni range me jo cell khaali hai unme upar wali value bhar jati hai - jaise category column me Fruit ke neeche khaali cells.\n2) 'Random shuffle / sample': rows ka order random karo, ya N random rows nayi sheet me le aao (header safe).\n\nAudit sudhaar (imaandaari se): Scientific, Fraction aur Accounting format pehle se app me the, par meri list me galti se NAHI likhe the. Aaj live check kiya - 1234.5 -> 1.23E+3, 1 1/2, ₹1,234.50, -2500 -> (₹2,500.00). Ab teeno HAI.\n\nTest (live 1.145.0): Fruit//Sabzi/ -> Fruit,Fruit,Fruit,Sabzi,Sabzi; 5 row shuffle se wahi 5 item random order me; 3 row sample nayi 'Sample 1' sheet me."
   }
  ],
  "live_version": "1.130.1"

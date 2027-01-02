@@ -1,5 +1,5 @@
 /* Sheetzy service worker - offline + hamesha naya version */
-var CACHE = 'sheetzy-1.131.4';
+var CACHE = 'sheetzy-1.131.6';
 var FILES = ['./', './index.html', './data.js', './xlsx-style.js', './manifest.json'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES).catch(function () { }); }).then(function () { return self.skipWaiting(); }));

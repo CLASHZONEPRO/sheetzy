@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T07:32",
- "live_version": "1.127.2",
+ "updated": "2027-01-02T07:47",
+ "live_version": "1.128.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -456,6 +456,11 @@
    "status": "done",
    "in": "1.127.0",
    "note": "Data validation ke 5 gap: (1) inline list 255 chars se badi ho to hidden sheet _SheetzyList me values + formula1 range (Excel ka tarika), (2) import par list ka source range resolve (same sheet '$A$1:$A$5' aur 'Sheet'!range dono; sharedStrings bhi), (3) list value ke andar ka \" -> \"\" escape + import par wapas, (4) operator fidelity: greaterThan/lessThan alag se (minOp/maxOp), (5) ek cell par list + min/max dono export + sqref ranges (B2:B4). Verify live 1.127.2: 40-option list -> openpyxl me list \"'_SheetzyList'!$A$1:$A$40\" B2:B4 + hidden sheet 40 values; quote list -> 'Haan \"haan\",Nahi,Baad mein'; greaterThan 5 / lessThan 9; E2 par list+between dono; wapas import -> S1 B2 40 values, S2 D2 [Haan \"haan\",Nahi,Baad mein], F2 minOp gt, G2 maxOp lt; ext file $A$1:$A$5 -> [Red,Green,Blue,Pink,Grey]; hidden sheet tab nahi banti."
+  },
+  "92": {
+   "status": "done",
+   "in": "1.128.0",
+   "note": "Validation entry par lagti hi nahi thi (sirf export me). Ab App.validationCheck(r,c,text) App.commitEdit me: list wale cell me typed value list me na ho to reject + toast ('Is cell me sirf list ki values: ...'), number limit se bahar ho to reject + toast ('Is cell me 10 se 100 ke beech value chahiye' / 'se zyada' / 'se kam'), khaali value = clear allowed, formula chhod diya. Note: App.validationFor sirf list wali rules deta hai, isliye check seedha sh.validations map se padhta hai (1.128.1 fix). Verify live 1.128.2: B2 (10..100) me 500 -> raw '', editor khula, toast; 50 -> 50; 10 -> 10; D2 (list) me 'Galat' -> raw '', toast list wali; 'Nahi' -> Nahi; khaali -> clear."
   }
  }
 }

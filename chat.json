@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:26",
+ "updated": "2027-01-02T09:29",
  "messages": [
   {
    "from": "dev",
@@ -752,6 +752,11 @@
    "from": "dev",
    "t": "2027-01-02T09:26",
    "text": "v1.132.7 live - Duplicate hatao ab Excel jaisa.\n\n1. Pehle poochhta hai: \"Pehli row header hai?\" (default haan). Header hai to usko chhod kar baaki rows me duplicate dhoondhta hai; nahi hai to pehli row bhi data maanta hai.\n2. Hataane ke baad saaf batata hai: \"3 duplicate row hat gayi, 2 unique row bachi\".\n3. Ab value se compare hota hai, dikhne wale format se nahi - yaani \"A\" aur \"a\" ek hi maane jate hain (Excel jaisa), aur 10 aur 10.00 bhi ek hi.\n\nTest (live v1.132.7): Name/Amt + a 10, A 10, b 20, a 10, b 20 -> 3 duplicate hat gaye, 2 unique bachi (header safe). Bina header wale data (x, x, y) me x ki ek row bachi, y bachi."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T09:29",
+   "text": "v1.132.8 live - Table banao (auto-expand) - roz ke kaam ka aakhri bacha hua gap.\n\n1. Apna data chuno -> upar \"...\" (Zyada) menu -> \"Table banao (auto-expand)\". Pehli row bold ho jati hai aur table ka nishan lag jata hai.\n2. Ab table ke theek neeche nayi row likho (jaise row 4 me item ka naam) - table khud badh jata hai aur pichhli row ka format aur formula le leta hai. Jaise C column me =B2*2 tha to nayi row me =B4*2 apne aap aa jata hai.\n3. Table ke bahar likhne par kuch nahi hota.\n4. \"Table hatao\" se nishan chala jata hai, data waisa hi rehta hai.\n\nTest (live v1.132.8): Item/Qty/Double + pen 2 =B2*2, book 5 =B3*2 -> table (row 1-3). Row 4 me \"bag\" likha -> table row 4 tak badha, C4 me =B4*2 aaya, phir B4 me 10 likha to C4 = 20. Bahar (row 8) likhne par table nahi badha. Table hatao ke baad data safe."
   }
  ],
  "live_version": "1.130.1"

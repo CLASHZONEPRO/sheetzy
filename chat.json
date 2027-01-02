@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T16:49",
+ "updated": "2027-01-02T17:50",
  "messages": [
   {
    "from": "dev",
@@ -832,6 +832,11 @@
    "from": "dev",
    "t": "2027-01-02T16:49",
    "text": "v1.145.0 live - do naye data tool + audit sudhaar.\n\n1) 'Khaali cell upar se bharo' (Zyada menu): chuni range me jo cell khaali hai unme upar wali value bhar jati hai - jaise category column me Fruit ke neeche khaali cells.\n2) 'Random shuffle / sample': rows ka order random karo, ya N random rows nayi sheet me le aao (header safe).\n\nAudit sudhaar (imaandaari se): Scientific, Fraction aur Accounting format pehle se app me the, par meri list me galti se NAHI likhe the. Aaj live check kiya - 1234.5 -> 1.23E+3, 1 1/2, ₹1,234.50, -2500 -> (₹2,500.00). Ab teeno HAI.\n\nTest (live 1.145.0): Fruit//Sabzi/ -> Fruit,Fruit,Fruit,Sabzi,Sabzi; 5 row shuffle se wahi 5 item random order me; 3 row sample nayi 'Sample 1' sheet me."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T17:50",
+   "text": "v1.146.0 live - Row ki unchai auto + space saaf.\n\n1) 'Row ki unchai auto (autofit)' (Zyada menu): jis cell me wrap wala lamba text hai, us row ki unchai apne aap text ke hisaab se badh jati hai. Test: ek lamba paragraph -> row 34px se 172px; chhoti row waisi hi.\n2) Number/text saaf dialog me naya option 'Space saaf (trim)' - aage-peeche aur beech ke extra space ek click me. Test: '  Ravi   Kumar  ' -> 'Ravi Kumar'."
   }
  ],
  "live_version": "1.130.1"

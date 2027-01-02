@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:23",
+ "updated": "2027-01-02T09:26",
  "messages": [
   {
    "from": "dev",
@@ -750,8 +750,8 @@
   },
   {
    "from": "dev",
-   "t": "2027-01-02T09:23",
-   "text": "v1.132.5 + v1.132.6 live - tester ke chaar gap.\n\n1. Paste special \"sirf value\" ab text ko text hi rakhta hai: \"0012\" paste karne par \"0012\" hi rahega (pehle 12 ban jata tha, leading zero jaata tha). Number/currency/formula wale cell pehle jaise hi.\n2. Spill block hone par usi waqt sab kuch update: E1 me =SEQUENCE(5), F1 me =SUM(E1#) -> 15; phir E3 me 99 likho -> E1 par #SPILL!, E2/E4/E5 turant khaali, aur F1 TURANT #REF! (pehle purana 15 dikhta rehta tha, recalc ka intezaar).\n3. LET me ek naam ko agle naam me use kar sakte ho: =LET(x,10,y,x+5,y*2) -> 30, =LET(a,2,b,a*a,b+b) -> 8.\n4. Ulta (transpose) me formula sahi ghoomta hai: A1=5, B1=7, A2==A1*2, B2==B1+1 copy karke H1 par transpose -> H1=5, I1==H1*2 (=10), H2=7, I2==H2+1 (=8). Pehle #REF! aata tha.\n5. Chhoti cheez: akela =E1# likhne par ab poora spill range neeche bharta hai (pehle sirf pehla value dikhta tha).\n\nTest live v1.132.6 par kiya."
+   "t": "2027-01-02T09:26",
+   "text": "v1.132.7 live - Duplicate hatao ab Excel jaisa.\n\n1. Pehle poochhta hai: \"Pehli row header hai?\" (default haan). Header hai to usko chhod kar baaki rows me duplicate dhoondhta hai; nahi hai to pehli row bhi data maanta hai.\n2. Hataane ke baad saaf batata hai: \"3 duplicate row hat gayi, 2 unique row bachi\".\n3. Ab value se compare hota hai, dikhne wale format se nahi - yaani \"A\" aur \"a\" ek hi maane jate hain (Excel jaisa), aur 10 aur 10.00 bhi ek hi.\n\nTest (live v1.132.7): Name/Amt + a 10, A 10, b 20, a 10, b 20 -> 3 duplicate hat gaye, 2 unique bachi (header safe). Bina header wale data (x, x, y) me x ki ek row bachi, y bachi."
   }
  ],
  "live_version": "1.130.1"

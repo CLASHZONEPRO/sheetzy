@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:52",
+ "updated": "2027-01-02T10:56",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -541,6 +541,11 @@
    "status": "done",
    "in": "1.137.1",
    "note": "P3: Power Query basic. book.queries = [{src,sheet,steps,out,at}]. T.queryBuild(srcRef,steps,outName): displayText se matrix, qApplySteps (trim, dropEmpty, dedupe, header bold), nayi sheet banao + tab. T.queryRefresh: har saved query dobara chala kar out sheet ka cells replace karta hai, aur v1.137.1 me source range neeche badhi rows tak khud extend hoti hai (warna refresh purana data deta). Menu: Zyada -> 'Query banao' + 'Query refresh'. Live test: dirty data (space, blank row, dup) -> clean sheet; naya row -> refresh me aaya."
+  },
+  "113": {
+   "status": "done",
+   "in": "1.138.0",
+   "note": "P3: query steps me unpivot + group by. qApplySteps me steps.unpivot (rows[0] header, pehla column key, baaki column Column/Value rows, khaali value skip) aur steps.group (pehle column par group, pehla numeric column sum, output '<col> ka jod'). Dialog me do naye checkbox. Live test: wide->long sahi (Sita Feb khaali skip), group Ravi 125/Sita 60 sahi."
   }
  }
 }

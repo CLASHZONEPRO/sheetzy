@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T11:46",
+ "updated": "2027-01-02T12:52",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -556,6 +556,11 @@
    "status": "done",
    "in": "1.140.0",
    "note": "P3: query custom column. qEvalExpr - chhota safe recursive-descent parser (number, [Column] naam se value, + - * / &, brackets, unary minus, quoted string) - eval/Function use nahi kiya. qApplySteps me steps.customName+customExpr se naya column har row par. Dialog me do field. Recipe me save hota hai to refresh par bhi lagta hai. Live test: Total 118/295/59, Label text concat, Double 218/545, refresh ke baad nayi row par bhi."
+  },
+  "116": {
+   "status": "done",
+   "in": "1.141.1",
+   "note": "P3: group by configurable. steps.groupKey (column naam, khaali=pehla), steps.groupCol (numeric column), steps.groupOp (sum/count/avg/max/min). Header '<column> ka jod' / 'ka ausat' / 'ka sabse zyada' / 'ka sabse kam' / 'kitne' (v1.141.1 me space fix - pehle 'Amountka jod'). Dialog me group row: 2 input + select. Live test: 5 ops sab sahi."
   }
  }
 }

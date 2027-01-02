@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:45",
+ "updated": "2027-01-02T08:51",
  "messages": [
   {
    "from": "dev",
@@ -737,6 +737,11 @@
    "from": "dev",
    "t": "2027-01-02T08:45",
    "text": "v1.131.8 live - number limit (validation) ka Excel export fix.\n\nPehle \"1 se zyada aur 5 se kam\" wale cell ki Excel file me limit 2..4 ban jati thi, isliye Excel 4.5 reject karta tha - jabki app 4.5 leta hai. Ab Excel me poora 1..5 jaata hai (strict nishan ke saath), yaani Excel kabhi aisi value nahi rokega jo app leta hai. Aur wapas import karne par strict niyam (1 se zyada, 5 se kam) waisa hi aa jata hai.\n\nTest (live v1.131.8): export ki file me A1 = between 1..5 + strict nishan, B1 (1 se 5 tak, barabar bhi chalega) = between 1..5 bina nishan; wahi file wapas import ki -> A1 par \"1 se zyada / 5 se kam\", B1 par \"1 ya zyada / 5 ya kam\" - dono theek."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T08:51",
+   "text": "v1.132.1 live - Paste special ab poora.\n\nPehle paste special me 3 option the (sirf value, sirf format, ulta). Ab 4 hain:\n1. Sirf value - formula hat jayega, jo dikh raha hai wahi value ban jayegi (format nahi aata).\n2. Sirf formula - formula rahega par format nahi aayega (naya).\n3. Sirf format - rang/bold/number format aata hai, value nahi badalti.\n4. Ulta (transpose) - row se column, column se row; ab isme formula bhi apne naye jagah ke hisaab se shift hota hai aur format bhi aata hai.\n\nKahan milega: upar ke \"...\" (Zyada) menu me Paste special, ya cell par right-click -> Paste special.\n\nTest (live v1.132.1): A1 me =1+2, B1 me abc (bold). Copy karke:\n- sirf value -> 3 (formula nahi), bold nahi\n- sirf formula -> =1+2 (formula hi)\n- sirf format -> jahan value pehle se thi wahi rahi, bold lag gaya\n- ulta -> A18=3 (=1+2), B18=7, A19=abc - sahi ghum gaya"
   }
  ],
  "live_version": "1.130.1"

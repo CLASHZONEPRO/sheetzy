@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T07:54",
+ "updated": "2027-01-02T08:05",
  "messages": [
   {
    "from": "dev",
@@ -712,7 +712,12 @@
    "from": "dev",
    "t": "2027-01-02T07:54",
    "text": "v1.129.0 live - fill handle (kheench ke bharna) me format bhi jaata hai.\n\n1. Date wale cell kheencho: aage ki cells me dates hi dikhengi (pehle 46025 jaise number aa jaate the). Currency (₹) aur percent (%) wale cell bhi apna format le kar aage jaate hain. Bold/rang/border bhi saath jaate hain - Excel jaisa.\n2. Chhote akshar wale din bhi series banate hain: \"mon\" kheencho to tue, wed, thu (pehle \"mon\" hi copy hota tha). Bade akshar \"MON\" -> TUE.\n3. Baaki sab pehle jaisa: 1,2 -> 3,4,5; \"Item 1\" -> Item 2,3; Mon -> Tue,Wed; upar/baayein bhi.\n\nTest: A1 me date, A2 me agli date - dono chuno, neeche kheencho - dates aani chahiye. ₹100, ₹200 kheencho - ₹300, ₹400."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T08:05",
+   "text": "v1.130.1 live - validation ke do gap fix.\n\n1. Ek cell par ek hi rule: pehle dropdown + number limit dono wale cell ki Excel file me do rule ek hi cell par jaate the (Excel repair maang sakta hai). Ab dropdown jeetta hai - sirf wahi export hota hai. App me bhi: jis cell par dropdown pehle se hai wahan number limit lagane par toast aata hai - \"Jin 1 cell par dropdown pehle se hai, wahan limit nahi lagi\"; aur ek hi baar me dropdown + limit bharo to dropdown lagta hai, toast batata hai ki limit nahi lagi.\n2. Strict limit (>5 aur <10) ab sahi bachti hai: poore number ho to Excel me 6 se 9 (between) jaata hai - 5 aur 10 pass nahi hote. Decimal ho (5.5 se zyada, 10.5 se kam) to file me between hi rehta hai par app ka strict niyam file me nishan ke saath bachta hai - wapas import par >5.5 / <10.5 hi rehta hai.\n\nTest: dropdown wale cell par limit lagao - toast aayega, dropdown chalta rahega. >5 <10 wali limit lagao, export karo - Excel me 6 se 9 dikhega; wapas import karo - app me wahi strict limit."
   }
  ],
- "live_version": "1.129.0"
+ "live_version": "1.130.1"
 }

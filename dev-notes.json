@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T07:54",
- "live_version": "1.129.0",
+ "updated": "2027-01-02T08:05",
+ "live_version": "1.130.1",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -466,6 +466,11 @@
    "status": "done",
    "in": "1.129.0",
    "note": "Fill handle series me source cell ka format/style nahi jaata tha (date/currency/percent fill hone par number dikhte the). Ab copyCellStyle(srcR,srcC,dstR,dstC) har fill (neeche/upar/daayein/baayein) me chalta hai - style keys copy + cell.type. Saath me weekday/month series case-insensitive (mon -> tue/wed, MON -> TUE, case preserve). Verify live 1.129.0: dates fill -> '03/01/2026','04/01/2026','05/01/2026'; currency -> ₹300/₹400/₹500; percent -> 30%/40%/50%; mon -> tue,wed,thu; 1,2 -> 3,4,5; Item 1 -> Item 2,3."
+  },
+  "94": {
+   "status": "done",
+   "in": "1.130.1",
+   "note": "(a) Ek cell par list + number dono hon to export me do dataValidation ek hi sqref par jaate the (Excel repair risk). Ab list jeetati hai - number rule us cell ke liye chhoot jata hai (listRefs check). App me validationDialog: dropdown wale cell par sirf-limit lagane par skip + toast; dono field bharne par list rakhta hai + toast. (b) min/max dono strict (gt/lt) round-trip par inclusive between ban jaata tha. Ab: poore number ho to integer inclusive shift (gt 5 -> 6, lt 10 -> 9), decimal ho to between + worksheet-level extLst marker {SHEETZY-DV-STRICT} (dataValidation ke andar extLst schema me nahi hota, isliye worksheet par) - import par gt/lt wapas. Verify live 1.130.1: J2:J4 par sirf list rule (1 rule per sqref), K2:K3 between 6..9, L2:L3 between 5.5..10.5 + marker; import -> J2 list-only, K2 min6 max9, L2 gt 5.5 lt 10.5; dialog: dropdown cell par limit -> toast + dropdown bacha, dono field -> list + toast."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:56",
+ "updated": "2027-01-02T11:04",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -546,6 +546,11 @@
    "status": "done",
    "in": "1.138.0",
    "note": "P3: query steps me unpivot + group by. qApplySteps me steps.unpivot (rows[0] header, pehla column key, baaki column Column/Value rows, khaali value skip) aur steps.group (pehle column par group, pehla numeric column sum, output '<col> ka jod'). Dialog me do naye checkbox. Live test: wide->long sahi (Sita Feb khaali skip), group Ravi 125/Sita 60 sahi."
+  },
+  "114": {
+   "status": "done",
+   "in": "1.139.1",
+   "note": "P3: query append + merge. T.queryAppend(refA,refB,out): rows1 + rows2 (duplicate header skip), nayi sheet + bold header. T.queryMerge(refA,refB,keyName,out): dono range ka header se key column dhoondta hai, left join (pehli range ka order), dusri range ke baaki column judte hain. qReadRef ab 'Sheet2!A1:B3' bhi padhta hai (v1.139.1 fix - pehle sheet-qualified ref parse fail hota tha). Dialog: Zyada -> 'Do range jodo (Append / Merge)'. Live test: merge Ravi/Jodhpur, Sita/Jaipur; append 4 rows."
   }
  }
 }

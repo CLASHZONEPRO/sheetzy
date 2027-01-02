@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T12:52",
+ "updated": "2027-01-02T13:49",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -561,6 +561,11 @@
    "status": "done",
    "in": "1.141.1",
    "note": "P3: group by configurable. steps.groupKey (column naam, khaali=pehla), steps.groupCol (numeric column), steps.groupOp (sum/count/avg/max/min). Header '<column> ka jod' / 'ka ausat' / 'ka sabse zyada' / 'ka sabse kam' / 'kitne' (v1.141.1 me space fix - pehle 'Amountka jod'). Dialog me group row: 2 input + select. Live test: 5 ops sab sahi."
+  },
+  "117": {
+   "status": "done",
+   "in": "1.142.0",
+   "note": "P3: Flash fill. T.flashFill: chuni hui column (ek hi column), bayen wala column source, upar ke bhare cells examples. ffTransforms me 11 patterns (pehla/aakhri shabd, initials, upper, lower, @ se pehle/baad, sirf number, space normalize, pehla+aakhri, space hata kar joda) + 'shuru ke N akshar' fallback. Sabhi examples match karne wala pehla rule chunta hai; koi na mile to toast aur kuch nahi bharta. Live test: 4 case pass."
   }
  }
 }

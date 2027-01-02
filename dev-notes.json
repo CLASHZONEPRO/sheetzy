@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:15",
+ "updated": "2027-01-02T08:24",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -473,9 +473,14 @@
    "note": "(a) Ek cell par list + number dono hon to export me do dataValidation ek hi sqref par jaate the (Excel repair risk). Ab list jeetati hai - number rule us cell ke liye chhoot jata hai (listRefs check). App me validationDialog: dropdown wale cell par sirf-limit lagane par skip + toast; dono field bharne par list rakhta hai + toast. (b) min/max dono strict (gt/lt) round-trip par inclusive between ban jaata tha. Ab: poore number ho to integer inclusive shift (gt 5 -> 6, lt 10 -> 9), decimal ho to between + worksheet-level extLst marker {SHEETZY-DV-STRICT} (dataValidation ke andar extLst schema me nahi hota, isliye worksheet par) - import par gt/lt wapas. Verify live 1.130.1: J2:J4 par sirf list rule (1 rule per sqref), K2:K3 between 6..9, L2:L3 between 5.5..10.5 + marker; import -> J2 list-only, K2 min6 max9, L2 gt 5.5 lt 10.5; dialog: dropdown cell par limit -> toast + dropdown bacha, dono field -> list + toast."
   },
   "95": {
+   "status": "done",
+   "in": "1.131.3",
+   "note": "Spill support: App.applySpills() recalc ke baad array result wale cell (SEQUENCE/UNIQUE/FILTER/SORT/SORTBY/TRANSPOSE/TEXTSPLIT/HSTACK/VSTACK/TOCOL/TAKE/DROP) apne aas-paas ke cell bharte hain (cell.spillOf marker), anchor par cell.spill {rows,cols,conflict,at}. Conflict par #SPILL! + menu me kaunsa cell ruk raha hai. Engine ke ctxFor.getVal me array value -> pehla element (warna SUM(F60:F62) double gin leta tha: 6 ki jagah 11). Export me anchor value ban jata hai. Toast: kitne cell bhare. Right-click: spillFreeze (value bana do) / spillClear (hatao)."
+  },
+  "96": {
    "status": "open",
    "in": "-",
-   "note": "Audit (2 Jan, v1.130.1 live test): dynamic-array functions registered hain (SEQUENCE, UNIQUE, FILTER, SORT, SORTBY, TRANSPOSE, TEXTSPLIT, HSTACK, VSTACK, TOCOL, TAKE, DROP) par spill support nahi hai - Engine array result deta hai aur display par Array.isArray(res.v) -> '#SPILL!' ho jata hai, aas-paas ke cell khaali rehte hain. Excel me ye range bharte hain. Fix = spill engine (anchor + target cells) + render + xlsx export. Saath me: LET #NAME? deta hai (FUNCS me registered hai), YEARFRAC default basis 0 galat (2026-01-01 se 2027-01-01 par 1.0138 aata hai, Excel 1)."
+   "note": "Tester (8:16, 1.130.0): (a) multi-cell text series upar/baayein fill par galat end se extrapolate hota hai - Tue,Wed upar kheencho to Fri,Sun,Sun,Tue,Tue,Wed aata hai (chahiye Fri,Sat,Sun,Mon,Tue,Wed); Jan,Feb baayein -> Nov,Nov,Jan,Jan,Feb (chahiye Oct,Nov,Dec,Jan,Feb). Wajah: reverse me last selected value base ban raha hai, pehla hona chahiye (App.fillSeries me upar/baayein branches). (b) strict > + < dono integer par Excel export me between 1..4 ban jata hai, isliye Excel 0.5/4.5 reject karta hai jabki app leta hai - decimal strict ke liye between 0..5 wide rakho + strict marker, integer par hi exact between."
   }
  }
 }

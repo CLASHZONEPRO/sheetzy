@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:58",
+ "updated": "2027-01-02T10:03",
  "messages": [
   {
    "from": "dev",
@@ -772,6 +772,11 @@
    "from": "dev",
    "t": "2027-01-02T09:58",
    "text": "v1.133.5 live - tester ke 3 FAIL theek.\n\n1) Duplicate hatao: bachi hui row ka formula ab apni nayi row follow karta hai (Excel jaisa). Test: Name/Amt/Dbl (Dbl == =B<row>*2), rows a1, b2, a1, b2, c9 -> sirf a, b, c bachi; Dbl = 2, 4, 18 (pehle purani row ka ref reh jata tha, galat value aati thi).\n\n2) Apne order se sort: sort ke baad same-row formula bhi nayi row ke hisaab se shift hota hai. Test: Size/Qty/Dbl (Dbl == =B<row>*2), Chhota/Madhya/Bada sort -> Dbl = 4, 6, 10 (pehle purani row ka ref rehta tha).\n\n3) Table + undo: table me nayi row likhne se table bada hota hai, ab undo karne par table ka range wapas purana ho jata hai (pehle range badhi hi reh jati thi).\n\nDono formula fix ek hi jagah se: row badalne par relative refs usi farq se shift hote hain. Live 1.133.5 par teeno test kiye."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T10:03",
+   "text": "v1.134.0 live - Combo chart me doosri axis.\n\nChart -> Combo (bar+line): pehla column (bar) bayen axis par, doosra column (line) apni DAYEN axis par. Do bilkul alag paimane saath dikhte hain - jaise Sales 48000-72000 aur Margin % 6-13. Chart dialog me checkbox 'Combo me line ko dayen (doosri) axis par dikhao' (default on) aur doosri axis ka naam likhne ki jagah bhi hai.\n\nTest (live 1.134.0): Mahina/Sales/Margin % - Jan 52000/8, Feb 61000/11, Mar 48000/6, Apr 72000/13, May 66000/9 -> bar bayen axis 0-72k par, line dayen axis 0-13 par, dayen axis ke number line ke rang me. Screenshot bhi liya."
   }
  ],
  "live_version": "1.130.1"

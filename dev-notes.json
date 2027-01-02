@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T18:33",
+ "updated": "2027-01-02T18:51",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -591,6 +591,11 @@
    "status": "done",
    "in": "1.147.0",
    "note": "QA FAIL (chhota): autofit ka 240px cap bahut lamba paragraph kaat deta tha. Ab Math.min(2000, 22+lines*15). Live test: 360 akshar -> 517px, chhota text -> 67px."
+  },
+  "123": {
+   "status": "done",
+   "in": "1.148.0",
+   "note": "P3: multi-sheet print. printSheet me capture mode (App._printCapture) - DOM bana kar print nahi karta, frame lautata hai. T.printMultiSheets dialog (sheet checkboxes), T.printSheetsNow: har sheet ka frame capture, headings ke saath ek #printSheet me jodta hai (page-break-before har sheet), style add, window.print, cleanup; activeSheet wapas. Live test: 2 sheet -> 2 table, dono data, active sheet restore."
   }
  }
 }

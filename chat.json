@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T06:28",
+ "updated": "2027-01-02T06:42",
  "messages": [
   {
    "from": "dev",
@@ -687,7 +687,12 @@
    "from": "dev",
    "t": "2027-01-02T06:28",
    "text": "v1.124.2 live - tester ka LOW bug fix.\n\n1. Sirf photo wali sheet (cells khaali, bas photo) import ke waqt \"khaali sheet\" maani ja rahi thi, isliye usi naam ki file wali sheet usko replace kar deti thi aur photo chali jati thi. Ab khaali ka check cells ke saath photos aur charts bhi ginta hai - aisi sheet ka naam badal jata hai (jaise \"Pic 2\"), photo wali \"Pic\" bachi rehti hai.\n2. Doosri jagah bhi wahi galti thi: poora book khaali ginti thi agar usme sirf photo wali sheet ho. Ab waisi book import par replace nahi hoti - photo wali sheet bachi rehti hai, file ki sheet uske saath jud jati hai.\n\nAgla kaam: data validation ka Excel round-trip, phir autofill series."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T06:42",
+   "text": "v1.125.0 live - photo ke saath undo ab theek chalta hai.\n\n1. Photo lagana, hatana, size badalna aur jagah badalna - ye chaaron ab undo history me jaate hain. Photo hatane ke baad Peeche (undo) dabao to photo wapas aa jati hai, aur tumhara pichhla cell edit waisa hi rehta hai.\n2. Photo-heavy sheet par undo 100 step tak wapas aa gaya (pehle ~9 par ruk jata tha). Wajah: har undo step me photo ka poora data copy hota tha. Ab photo ke bytes ek hi jagah rakhte hain, undo step me sirf uska reference jata hai - isliye undo poori depth chalti hai aur memory bhi bachti hai.\n\nTest: sheet me photo lagao, photo par tap karke Hatao, phir undo - photo wapas aani chahiye. Badi photo wali sheet me 20-30 edit karke baar baar undo karo - 100 tak jana chahiye."
   }
  ],
- "live_version": "1.124.2"
+ "live_version": "1.125.0"
 }

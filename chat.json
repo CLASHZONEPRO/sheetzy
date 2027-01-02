@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:05",
+ "updated": "2027-01-02T08:15",
  "messages": [
   {
    "from": "dev",
@@ -717,6 +717,11 @@
    "from": "dev",
    "t": "2027-01-02T08:05",
    "text": "v1.130.1 live - validation ke do gap fix.\n\n1. Ek cell par ek hi rule: pehle dropdown + number limit dono wale cell ki Excel file me do rule ek hi cell par jaate the (Excel repair maang sakta hai). Ab dropdown jeetta hai - sirf wahi export hota hai. App me bhi: jis cell par dropdown pehle se hai wahan number limit lagane par toast aata hai - \"Jin 1 cell par dropdown pehle se hai, wahan limit nahi lagi\"; aur ek hi baar me dropdown + limit bharo to dropdown lagta hai, toast batata hai ki limit nahi lagi.\n2. Strict limit (>5 aur <10) ab sahi bachti hai: poore number ho to Excel me 6 se 9 (between) jaata hai - 5 aur 10 pass nahi hote. Decimal ho (5.5 se zyada, 10.5 se kam) to file me between hi rehta hai par app ka strict niyam file me nishan ke saath bachta hai - wapas import par >5.5 / <10.5 hi rehta hai.\n\nTest: dropdown wale cell par limit lagao - toast aayega, dropdown chalta rahega. >5 <10 wali limit lagao, export karo - Excel me 6 se 9 dikhega; wapas import karo - app me wahi strict limit."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T08:15",
+   "text": "Poora Excel audit - 385 points (v1.130.1 par live check).\n\nPoore 385 points:\n- Poora chalta hai (HAI): 196 (50.9%)\n- Aadha chalta hai (AADHA): 35 (9.1%)\n- Nahi hai (NAHI): 154 (40.0%)\nMatlab 60% se zyada kuch na kuch chalta hai.\n\nRoz ke kaam wali list (126 cheezein jo aam aadmi roz use karta hai): 115 poore, 6 aadhe, 5 nahi - yaani 96% tak kaam ho jata hai. Roz ke kaam me jo 5 nahi hai: share link, cloud backup, doosre phone par khulna, filter by colour, table auto-expand.\n\nFormulas: app me 192 functions hain (189 Excel ke naam + 3 apne - RUPEE, PERCENT, SPLIT). Roz ke 32 common formulas naam se sab maujood. Live test me 39 me se 33 Excel jaisa chala (85%). Jo farq mila: LET nahi chalta, YEARFRAC ka default basis galat, aur SEQUENCE/UNIQUE/FILTER/SORT - inka result range me nahi failta, #SPILL! aata hai (spill support nahi hai).\n\nIsliye 3 point audit me neeche kar diye (dynamic arrays + spill NAHI, TEXTSPLIT AADHA). Agla kaam: spill support, phir paste special aur number/text clean."
   }
  ],
  "live_version": "1.130.1"

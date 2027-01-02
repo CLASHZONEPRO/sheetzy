@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:40",
+ "updated": "2027-01-02T09:51",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -511,6 +511,11 @@
    "status": "done",
    "in": "1.133.0",
    "note": "Paste special ke formulas aur transpose mode me bhi text safe: source cell type='text' ya valueOf kind='text' ho to target cell.type='text' (formula cell par nahi). Live test: 0012/007 text teeno mode me text rahe. YEARFRAC: s>e hone par dates swap (Excel jaisa) -> YEARFRAC(2027-01-01,2026-01-01)=1 (pehle -1)."
+  },
+  "107": {
+   "status": "done",
+   "in": "1.133.4",
+   "note": "Sparkline: sh.sparklines = {targetRef:{range,type}} + T.sparkDialog/T.sparkApply/T.sparkClear; App.sparkSvg(values,type) 96x22 SVG (line=polyline, bar=rects). paintCell me inline lookup (helper scope me nahi tha - v1.133.2/3 me ReferenceError aur khaali cell skip dono theek kiye). paintAll ka khaali-cell skip ab sparkline wale cell ko chhodta hai, aur hataane par innerHTML saaf hota hai. Live: D2 line, D5 bar, clear ok."
   }
  }
 }

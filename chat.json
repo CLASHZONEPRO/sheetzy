@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:03",
+ "updated": "2027-01-02T10:11",
  "messages": [
   {
    "from": "dev",
@@ -777,6 +777,11 @@
    "from": "dev",
    "t": "2027-01-02T10:03",
    "text": "v1.134.0 live - Combo chart me doosri axis.\n\nChart -> Combo (bar+line): pehla column (bar) bayen axis par, doosra column (line) apni DAYEN axis par. Do bilkul alag paimane saath dikhte hain - jaise Sales 48000-72000 aur Margin % 6-13. Chart dialog me checkbox 'Combo me line ko dayen (doosri) axis par dikhao' (default on) aur doosri axis ka naam likhne ki jagah bhi hai.\n\nTest (live 1.134.0): Mahina/Sales/Margin % - Jan 52000/8, Feb 61000/11, Mar 48000/6, Apr 72000/13, May 66000/9 -> bar bayen axis 0-72k par, line dayen axis 0-13 par, dayen axis ke number line ke rang me. Screenshot bhi liya."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T10:11",
+   "text": "v1.135.0 live - tester ke 2 LOW undo bug + sparkline ka screen-reader label.\n\n1) Table me nayi row likhi (auto formula aaya) -> undo: pehle sirf likha hua cell jata tha, auto bhara formula reh jata tha (0 dikhta tha). Ab ek undo se row aur uska auto formula dono jate hain, table ka range bhi purana ho jata hai.\n2) Table banao -> undo: bold hat jata tha par table ka nishan (range) reh jata tha. Ab undo se table poora hat jata hai.\n3) Sparkline wale cell ko screen reader 'C2, khaali' bolta tha - ab 'C2, sparkline' bolta hai (blind user ko pata chale ki wahan chart hai).\n\nLive 1.135.0 par teeno test kiye: makeTable undo -> table gone; nayi row + undo -> A3 aur C3 dono khaali, range r2 wapas 2; C2 aria 'C2, sparkline', normal cell A2 abhi bhi 'A2, 9'."
   }
  ],
  "live_version": "1.130.1"

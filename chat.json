@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:01",
+ "updated": "2027-01-02T09:23",
  "messages": [
   {
    "from": "dev",
@@ -747,6 +747,11 @@
    "from": "dev",
    "t": "2027-01-02T09:01",
    "text": "v1.132.3 + v1.132.4 live - formulas aur spill ke do bache hue gap.\n\nv1.132.3:\n1. LET chalta hai: =LET(x,5,x*2) -> 10, =LET(a,2,b,3,a*b) -> 6, =LET(r,2,c,3,r*c+SUM(1,1)) -> 8. Pehle #NAME? aata tha.\n2. YEARFRAC sahi: 1 Jan 2026 se 1 Jan 2027 = 1.00 (pehle 1.0138 aata tha), 1 Jan se 1 Jul = 0.50, 15 Jan se 15 Feb = 0.0833, basis 1/2/4 bhi Excel jaisa.\n\nv1.132.4:\n3. Spill block hone par purane bhare hue cell turant saaf ho jate hain (E1 me =SEQUENCE(5), phir E3 me 99 likho -> E1 par #SPILL!, E2/E4/E5 turant khaali).\n4. =SUM(E1#) jab spill block ho to error (#REF) deta hai - pehle purana 15 dikha deta tha.\n5. SEQUENCE(0) aur SEQUENCE(0,3) ab #CALC! dete hain (Excel jaisa).\n\nTester ke liye ntfy par test steps bhej diye (paste special, number/text saaf, spill conflict)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T09:23",
+   "text": "v1.132.5 + v1.132.6 live - tester ke chaar gap.\n\n1. Paste special \"sirf value\" ab text ko text hi rakhta hai: \"0012\" paste karne par \"0012\" hi rahega (pehle 12 ban jata tha, leading zero jaata tha). Number/currency/formula wale cell pehle jaise hi.\n2. Spill block hone par usi waqt sab kuch update: E1 me =SEQUENCE(5), F1 me =SUM(E1#) -> 15; phir E3 me 99 likho -> E1 par #SPILL!, E2/E4/E5 turant khaali, aur F1 TURANT #REF! (pehle purana 15 dikhta rehta tha, recalc ka intezaar).\n3. LET me ek naam ko agle naam me use kar sakte ho: =LET(x,10,y,x+5,y*2) -> 30, =LET(a,2,b,a*a,b+b) -> 8.\n4. Ulta (transpose) me formula sahi ghoomta hai: A1=5, B1=7, A2==A1*2, B2==B1+1 copy karke H1 par transpose -> H1=5, I1==H1*2 (=10), H2=7, I2==H2+1 (=8). Pehle #REF! aata tha.\n5. Chhoti cheez: akela =E1# likhne par ab poora spill range neeche bharta hai (pehle sirf pehla value dikhta tha).\n\nTest live v1.132.6 par kiya."
   }
  ],
  "live_version": "1.130.1"

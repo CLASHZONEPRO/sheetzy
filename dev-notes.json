@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:29",
+ "updated": "2027-01-02T08:42",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -480,7 +480,12 @@
   "96": {
    "status": "open",
    "in": "-",
-   "note": "Tester (8:16, 1.130.0): (a) multi-cell text series upar/baayein fill par galat end se extrapolate hota hai - Tue,Wed upar kheencho to Fri,Sun,Sun,Tue,Tue,Wed aata hai (chahiye Fri,Sat,Sun,Mon,Tue,Wed); Jan,Feb baayein -> Nov,Nov,Jan,Jan,Feb (chahiye Oct,Nov,Dec,Jan,Feb). Wajah: reverse me last selected value base ban raha hai, pehla hona chahiye (App.fillSeries me upar/baayein branches). (b) strict > + < dono integer par Excel export me between 1..4 ban jata hai, isliye Excel 0.5/4.5 reject karta hai jabki app leta hai - decimal strict ke liye between 0..5 wide rakho + strict marker, integer par hi exact between."
+   "note": "(a) DONE 1.131.7: multi-cell text series upar/baayein reverse fill ab pehle value se base hota hai (vals[0], -step*k) - Tue,Wed upar -> Mon,Sun,Sat; Jan,Feb baayein -> Dec,Nov. (b) OPEN: strict > + < dono hone par Excel export integer between 1..4 banta hai, isliye Excel 0.5/4.5 reject karta hai jabki app leta hai - decimal strict ke liye between 0..5 wide + strict marker, integer par hi exact between."
+  },
+  "97": {
+   "status": "done",
+   "in": "1.131.7",
+   "note": "Spill ke 3 gap (tester 8:37): (1) spill child cell me user likhe to App.setRaw ab cell.spillOf hata deta hai, isliye applySpills turant conflict pakadta hai aur anchor #SPILL! dikhata hai + menu me at='A3' (pehle purana result wapas aa jata tha); (2) A1# spill reference - cellValue me formula parse se pehle regex se A1# -> A1:A3 (anchor ke spill rows/cols se) expand hota hai, SUM(A1#)=6, COUNT(A1#)=3; (3) SEQUENCE(0)/SEQUENCE(2,0) -> #CALC! (a[0]||1 ki wajah se 1 ban jata tha, ab a.length check), FILTER bina match -> #CALC!."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:29",
+ "updated": "2027-01-02T09:32",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -502,10 +502,10 @@
    "in": "1.132.7",
    "note": "Duplicate hatao Excel jaisa: T.removeDuplicates ab dialog (header checkbox, default on) -> T.removeDuplicatesApply(hasHeader). Compare App.valueOf se (number n:, bool b:, text t: trimmed+lowercase) - pehle displayText se hota tha isliye format farak se duplicate chhoot jate the. Summary toast 'X duplicate row hat gayi, Y unique row bachi'. Live test: 5 data rows (a/A dup, b dup) -> 3 hate, 2 bachi; bina header (x,x,y) -> x,y."
   },
-  "104": {
+  "105": {
    "status": "done",
-   "in": "1.132.8",
-   "note": "Table auto-expand: sh.tableRng {r1,c1,r2,c2} + T.makeTable (header bold, tableStyle on) / T.removeTable. App.tableAutoExpand(r,c) commitEdit ke baad chalta hai: agar likhi gayi cell table ke theek neeche (r2+1) aur table columns ke andar hai to r2 badhta hai, pichhli row ka style copy hota hai aur formula (+1 row shift) bhar diya jata hai. Live test: 3-row table -> row 4 me 'bag' -> rng r2=4, C4==B4*2, B4=10 -> C4=20; bahar likhne par kuch nahi; removeTable ke baad data safe."
+   "in": "1.132.9",
+   "note": "Apne order se sort (custom list): T.customSortDialog (textarea + header checkbox) -> T.customSortApply(list, hasHeader). Rank map lowercase; list me na ho to 9999 aur aakhir me alphabetical; poori row (values+style+type) utha kar likhi jati hai. Live test: Bada/Chhota/Madhya/Bada/Zyada + order Chhota,Madhya,Bada -> Chhota,Madhya,Bada,Bada,Zyada (Qty saath)."
   }
  }
 }

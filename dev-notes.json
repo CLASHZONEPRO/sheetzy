@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T14:48",
+ "updated": "2027-01-02T15:49",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -571,6 +571,11 @@
    "status": "done",
    "in": "1.143.0",
    "note": "P3: CF rules - topn, bottomn, dup, uniq. App.cfFor me range-wide rules ka cache rule._sig = App._calcSeq se invalid hota hai (recalc me seq badhta hai). Dialog me 4 naye option, dup/uniq par value field chhup jata hai, topn/bottomn default 3. Live test: top2, bottom1, dup, uniq, aur data change ke baad cache refresh - sab sahi."
+  },
+  "119": {
+   "status": "done",
+   "in": "1.144.0",
+   "note": "P3: CF custom formula. cfEval (App.cfEval) - recursive descent parser: refs (relative shift rg.r1/c1 se, $ absolute), numbers, quoted strings, + - * / &, comparisons (= <> > < >= <=), functions MOD/ROW/COLUMN/LEN/ABS/INT/IF/ISBLANK. cfFor me op 'formula' -> cfEval(ru.val, r, c, g). Dialog me option + placeholder + validation. Live test 5 case sahi (B2>100, MOD(ROW(),2)=0, C2*2>10, $B$2>100, LEN>4)."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:03",
+ "updated": "2027-01-02T10:11",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -526,6 +526,11 @@
    "status": "done",
    "in": "1.134.0",
    "note": "P3: Combo chart me secondary axis. type==='combo' me secOn = opts.secAxis!==false -> pad.r=52, series[1] ka apna secMin/secMax se ySec() scale, dayen axis line + 5 tick labels line ke rang me, plus opts.y2Title. Dialog me chSec checkbox (default on) + chY2 field. Live test: Sales 52k-72k bars bayen, Margin % 6-13 line dayen, dono theek."
+  },
+  "110": {
+   "status": "done",
+   "in": "1.135.0",
+   "note": "Tester 10:00 FAIL x2 + main ka a11y bug: (1) tableAutoExpand ke auto bhare formula ka undo nahi tha - ab extra[] me cells ka purana raw/style top undo snapshot me attach hote hain aur applyCellSnap unhe restore karta hai (redo bhi). (2) makeTable me pushUndo tableRng set hone ke BAAD hota tha - ab pehle. (3) paintCell me sparkline cell par aria-label baad me 'khaali' se overwrite ho raha tha - ab ariaLbl me spk check pehle. Live 1.135.0 par teeno verify."
   }
  }
 }

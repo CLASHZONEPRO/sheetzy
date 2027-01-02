@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:23",
+ "updated": "2027-01-02T09:26",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -497,10 +497,10 @@
    "in": "1.132.4",
    "note": "Spill conflict par turant safai: applySpills recalc ke shuru me children hata deta hai aur conflict hone par wapas nahi bharta, isliye purane E2/E4/E5 turant khaali (test: E1=SEQUENCE(5) -> E3 me 99 -> E1 #SPILL!, sirf E3=99 bacha). E1# blocked spill par '#REF!' (cellValue me #REF! token check error deta hai) - pehle SUM(E1#)=15 purana value de raha tha. SEQUENCE(0)/SEQUENCE(0,3) = #CALC!."
   },
-  "102": {
+  "103": {
    "status": "done",
-   "in": "1.132.5/1.132.6",
-   "note": "(1) paste special values: text source (kind text ya cell.type=text) par target cell.type='text' - 0012 text hi rehta hai. (2) spill conflict par usi recalc me dependents dobara: applySpills har pass me App._spillConflict reset karta hai aur conflict hone par second pass chalta hai - SUM(E1#) turant #REF!. (3) LET: binding values pehle scope se guzarte hain (substNames) aur calc stable hone tak expand hota hai - LET(x,10,y,x+5,y*2)=30, LET(a,2,b,a*a,b+b)=8. (4) transpose me transposeRefs() - offset swap (dr,dc)->(dc,dr), absolute refs chhode; A2==A1*2 H1 par transpose -> I1==H1*2. (5) akela =E1# poora array deta hai (cellValue me hash-ref detect) -> spill hota hai."
+   "in": "1.132.7",
+   "note": "Duplicate hatao Excel jaisa: T.removeDuplicates ab dialog (header checkbox, default on) -> T.removeDuplicatesApply(hasHeader). Compare App.valueOf se (number n:, bool b:, text t: trimmed+lowercase) - pehle displayText se hota tha isliye format farak se duplicate chhoot jate the. Summary toast 'X duplicate row hat gayi, Y unique row bachi'. Live test: 5 data rows (a/A dup, b dup) -> 3 hate, 2 bachi; bina header (x,x,y) -> x,y."
   }
  }
 }

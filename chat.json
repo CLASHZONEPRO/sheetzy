@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:56",
+ "updated": "2027-01-02T11:04",
  "messages": [
   {
    "from": "dev",
@@ -797,6 +797,11 @@
    "from": "dev",
    "t": "2027-01-02T10:56",
    "text": "v1.138.0 live - Query me Unpivot aur Group by.\n\nUnpivot: chaudi sheet (Naam | Jan | Feb | Mar) ko lamba karo - pehla column key, baaki column Column/Value jodi me. Khaali cell chhod deta hai. Group by: pehle column ke hisaab se jod - jaise Ravi 100+25=125, Sita 50+10=60.\n\nDono 'Query banao' dialog ke naye checkbox hain.\n\nTest (live 1.138.0): Naam/Jan/Feb/Mar -> Lamba sheet me Naam/Column/Value (Ravi Jan 10, Feb 20, Mar 30; Sita Jan 5, Mar 15 - Feb khaali tha). Naam/Amount -> Jod sheet me Ravi 125, Sita 60."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T11:04",
+   "text": "v1.139.1 live - Do range jodo (Append / Merge).\n\nZyada menu -> 'Do range jodo (Append / Merge)':\n- Append: do range neeche-neeche jud jati hain (rows badhti hain), doosri range ka header chhod deta hai.\n- Merge: ek common column (jaise Naam) se aamne-saamne jodta hai - dusri range ke column pehli me jud jate hain (left join). Doosri sheet ka reference 'Sheet2!A1:B3' likh sakte ho.\n\nTest (live 1.139.1): Sheet1 (Naam/Amount) + Sheet2 (Naam/Shehar) -> Merge se Naam/Amount/Shehar: Ravi/100/Jodhpur, Sita/50/Jaipur. Append se 4 data row (header ek hi)."
   }
  ],
  "live_version": "1.130.1"

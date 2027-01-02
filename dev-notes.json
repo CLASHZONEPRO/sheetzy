@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T06:42",
- "live_version": "1.125.0",
+ "updated": "2027-01-02T06:49",
+ "live_version": "1.126.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -446,6 +446,11 @@
    "status": "done",
    "in": "1.125.0",
    "note": "Undo snapshot me photo ka poora data URL copy hota tha, isliye photo-heavy sheet par undo depth 100 se ~9 par gir jati thi. Ab bookSnapBody()/bookSnapParse(): snapshot me sirf '__IMG__<hash>' aur asli bytes _imgPool me ek baar. Verify live: 179651-char photo + 131 snapshot -> undoStack 100 (cap), stack 59601 bytes (~596/snapshot); purane tarike se 100 snapshot = ~17.9 MB (budget 4 MB). Undo ke baad image src poora wapas (179651 chars)."
+  },
+  "90": {
+   "status": "done",
+   "in": "1.126.0",
+   "note": "Data validation (sh.validations) ka xlsx round-trip tha hi nahi - export me <dataValidations> nahi jaata tha, import me parse nahi hota tha. Ab export me list -> type=list formula1=\"a,b,c\", number limit -> type=decimal operator=between/greaterThanOrEqual/lessThanOrEqual; ek jaisi rule wale cells ek hi sqref me group. Import me type list/decimal/whole parse + sqref range expand (B2:B4 -> B2,B3,B4). Verify live: export 17126 B -> openpyxl me 2 DataValidation (list B2 B3, decimal between 1..10 C2 C3); wapas import -> B2,B3 list aur C2,C3 min1 max10; bahar ki file (B2:B4 list, C2:C4 whole) -> 6 cells par rule, App.validationFor(2,2) list deta hai."
   }
  }
 }

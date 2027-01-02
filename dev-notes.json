@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:42",
+ "updated": "2027-01-02T08:45",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -478,14 +478,9 @@
    "note": "Spill support: App.applySpills() recalc ke baad array result wale cell (SEQUENCE/UNIQUE/FILTER/SORT/SORTBY/TRANSPOSE/TEXTSPLIT/HSTACK/VSTACK/TOCOL/TAKE/DROP) apne aas-paas ke cell bharte hain (cell.spillOf marker), anchor par cell.spill {rows,cols,conflict,at}. Conflict par #SPILL! + menu me kaunsa cell ruk raha hai. Engine ke ctxFor.getVal me array value -> pehla element (warna SUM(F60:F62) double gin leta tha: 6 ki jagah 11). Export me anchor value ban jata hai. Toast: kitne cell bhare. Right-click: spillFreeze (value bana do) / spillClear (hatao). | v1.131.4: QA FAIL - spill ke baad doosra edit karne par children khaali ho jate the (applySpills sirf res.v array dekhta tha, par anchor ka v scalar kar diya gaya tha). Ab res.v array na ho to res.spillV use hota hai (cell raw '=' check ke saath). Live verify: edit ke baad 1,2,3 bache, undo theek, SUM=6, export values."
   },
   "96": {
-   "status": "open",
-   "in": "-",
-   "note": "(a) DONE 1.131.7: multi-cell text series upar/baayein reverse fill ab pehle value se base hota hai (vals[0], -step*k) - Tue,Wed upar -> Mon,Sun,Sat; Jan,Feb baayein -> Dec,Nov. (b) OPEN: strict > + < dono hone par Excel export integer between 1..4 banta hai, isliye Excel 0.5/4.5 reject karta hai jabki app leta hai - decimal strict ke liye between 0..5 wide + strict marker, integer par hi exact between."
-  },
-  "97": {
    "status": "done",
-   "in": "1.131.7",
-   "note": "Spill ke 3 gap (tester 8:37): (1) spill child cell me user likhe to App.setRaw ab cell.spillOf hata deta hai, isliye applySpills turant conflict pakadta hai aur anchor #SPILL! dikhata hai + menu me at='A3' (pehle purana result wapas aa jata tha); (2) A1# spill reference - cellValue me formula parse se pehle regex se A1# -> A1:A3 (anchor ke spill rows/cols se) expand hota hai, SUM(A1#)=6, COUNT(A1#)=3; (3) SEQUENCE(0)/SEQUENCE(2,0) -> #CALC! (a[0]||1 ki wajah se 1 ban jata tha, ab a.length check), FILTER bina match -> #CALC!."
+   "in": "1.131.7/1.131.8",
+   "note": "(a) 1.131.7: reverse fill (upar/baayein) ab pehle value se base hota hai (vals[0], -step*k). (b) 1.131.8: strict > + < ko Excel export me integer 2..4 me sikoda nahi jata (isliye Excel 4.5 reject karta tha) - ab between min..max wide + SHEETZY-DV-STRICT nishan; import par nishan se gt/lt wapas. Verify: export XML A1 between 1..5 + <d sqref=A1 minOp=gt maxOp=lt/>, B1 between 1..5 bina nishan; wahi file import -> A1 gt/lt, B1 gte/lte."
   }
  }
 }

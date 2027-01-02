@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:54",
+ "updated": "2027-01-02T09:01",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -486,6 +486,16 @@
    "status": "done",
    "in": "1.132.2",
    "note": "Number/text saaf: T.cleanNumbers dialog + T.cleanApply(mode). num = raw se apostrophe/space/₹,$,commas hata kar Number() se convert, % -> /100, (x) -> negative, formula cells chhodta hai; txt = cell.type='text' (0012 waisa hi); apos = shuru ka ' hatao. Menu: Tools menu + cell menu. Live test: 3,500->3500, ₹3,500.50->3500.5, ' 45% '->0.45, (500)->-500, 1,23,456->123456, abc unchanged, SUM(A1:A3)=7000.95, 0012 text raha, 'hello->hello."
+  },
+  "100": {
+   "status": "done",
+   "in": "1.132.3",
+   "note": "LET ab chalta hai: formula text me expandLet() naam ki jagah uski value daal deta hai (paren-aware splitTopArgs + string-safe identifier replace), phir parse hota hai. Test: =LET(x,5,x*2)=10, =LET(a,2,b,3,a*b)=6, =LET(r,2,c,3,r*c+SUM(1,1))=8. YEARFRAC theek: basis 0 = US 30/360 (pehle days/360 tha, 1 saal par 1.0138), 2=actual/360, 3=actual/365, 4=euro 30/360; verify 1/0.5/0.0833/1/1.0139/1."
+  },
+  "101": {
+   "status": "done",
+   "in": "1.132.4",
+   "note": "Spill conflict par turant safai: applySpills recalc ke shuru me children hata deta hai aur conflict hone par wapas nahi bharta, isliye purane E2/E4/E5 turant khaali (test: E1=SEQUENCE(5) -> E3 me 99 -> E1 #SPILL!, sirf E3=99 bacha). E1# blocked spill par '#REF!' (cellValue me #REF! token check error deta hai) - pehle SUM(E1#)=15 purana value de raha tha. SEQUENCE(0)/SEQUENCE(0,3) = #CALC!."
   }
  }
 }

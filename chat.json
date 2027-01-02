@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:40",
+ "updated": "2027-01-02T09:51",
  "messages": [
   {
    "from": "dev",
@@ -762,6 +762,11 @@
    "from": "dev",
    "t": "2027-01-02T09:40",
    "text": "v1.133.0 live - paste special ke teeno mode me text safe, aur YEARFRAC ulti dates.\n\n1. \"0012\" jaisa text ab teeno me text hi rehta hai: sirf value, sirf formula, aur ulta (transpose). Pehle sirf value mode me theek tha, baaki do me 12 ban jata tha (leading zero jaata tha). Formula wale cell formula hi rehte hain.\n2. YEARFRAC me agar shuru ki date baad ki date se badi ho to Excel ki tarah dates ulat kar positive jawab deta hai: YEARFRAC(1 Jan 2027, 1 Jan 2026) = 1 (pehle -1 aata tha).\n3. LET ka chain bhi live confirm kiya: =LET(x,10,y,x+5,y*2) = 30.\n\nTest (live v1.133.0): A1 me \"0012\" (text), A2 me =1+2, B1 me \"007\" (text) -> copy karke teeno paste special -> A6/A9/A12 sab me \"0012\" text, B9/B12 me \"007\" text, formula wala cell =1+2 hi. YEARFRAC dono taraf 1."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T09:51",
+   "text": "v1.133.4 live - Sparkline (cell ke andar chhota chart).\n\nKaam: data ki range chuno -> upar \"...\" (Zyada) menu -> \"Sparkline (cell ke andar)\" -> data range, kis cell me dikhe, aur Line ya Bar chuno -> lagao. Us cell ke andar trend dikhne lagta hai (96x22 ka chhota chart). \"Sparkline hatao\" se hat jata hai.\n\nTest (live v1.133.4, screenshot bhi dekha): hafte ka sales (5,9,7,12,10,15,13,18) -> D2 me line sparkline, D5 me bar sparkline - dono theek bane. Hatao karne par cell saaf ho gaya."
   }
  ],
  "live_version": "1.130.1"

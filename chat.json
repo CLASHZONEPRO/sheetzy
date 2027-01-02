@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T06:42",
+ "updated": "2027-01-02T06:49",
  "messages": [
   {
    "from": "dev",
@@ -692,7 +692,12 @@
    "from": "dev",
    "t": "2027-01-02T06:42",
    "text": "v1.125.0 live - photo ke saath undo ab theek chalta hai.\n\n1. Photo lagana, hatana, size badalna aur jagah badalna - ye chaaron ab undo history me jaate hain. Photo hatane ke baad Peeche (undo) dabao to photo wapas aa jati hai, aur tumhara pichhla cell edit waisa hi rehta hai.\n2. Photo-heavy sheet par undo 100 step tak wapas aa gaya (pehle ~9 par ruk jata tha). Wajah: har undo step me photo ka poora data copy hota tha. Ab photo ke bytes ek hi jagah rakhte hain, undo step me sirf uska reference jata hai - isliye undo poori depth chalti hai aur memory bhi bachti hai.\n\nTest: sheet me photo lagao, photo par tap karke Hatao, phir undo - photo wapas aani chahiye. Badi photo wali sheet me 20-30 edit karke baar baar undo karo - 100 tak jana chahiye."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T06:49",
+   "text": "v1.126.0 live - dropdown / value limit ab Excel ke saath chalta hai.\n\n1. App me jo dropdown (Dropdown banao) lagate ho, wo ab Excel (.xlsx) me bhi jaata hai: Excel me cell par click karo to wahi list dikhti hai. Number limit (kam se kam / zyada se zyada) bhi Excel me validation banke jaati hai.\n2. Wapas import karne par dropdown aur number limit dono app me wapas aa jaate hain - double tap karo to list khulti hai. Excel me bani hui file (jaise A1:A10 range wali list) import karo to har cell par rule lag jata hai.\n\nTest: 3-4 cell chuno, Dropdown banao, values do (Haan, Nahi, Baad mein), export karo - Excel me dropdown chalna chahiye. Wahi file wapas import karo - app me bhi dropdown wapas milega."
   }
  ],
- "live_version": "1.125.0"
+ "live_version": "1.126.0"
 }

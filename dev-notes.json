@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T06:49",
- "live_version": "1.126.0",
+ "updated": "2027-01-02T07:32",
+ "live_version": "1.127.2",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -451,6 +451,11 @@
    "status": "done",
    "in": "1.126.0",
    "note": "Data validation (sh.validations) ka xlsx round-trip tha hi nahi - export me <dataValidations> nahi jaata tha, import me parse nahi hota tha. Ab export me list -> type=list formula1=\"a,b,c\", number limit -> type=decimal operator=between/greaterThanOrEqual/lessThanOrEqual; ek jaisi rule wale cells ek hi sqref me group. Import me type list/decimal/whole parse + sqref range expand (B2:B4 -> B2,B3,B4). Verify live: export 17126 B -> openpyxl me 2 DataValidation (list B2 B3, decimal between 1..10 C2 C3); wapas import -> B2,B3 list aur C2,C3 min1 max10; bahar ki file (B2:B4 list, C2:C4 whole) -> 6 cells par rule, App.validationFor(2,2) list deta hai."
+  },
+  "91": {
+   "status": "done",
+   "in": "1.127.0",
+   "note": "Data validation ke 5 gap: (1) inline list 255 chars se badi ho to hidden sheet _SheetzyList me values + formula1 range (Excel ka tarika), (2) import par list ka source range resolve (same sheet '$A$1:$A$5' aur 'Sheet'!range dono; sharedStrings bhi), (3) list value ke andar ka \" -> \"\" escape + import par wapas, (4) operator fidelity: greaterThan/lessThan alag se (minOp/maxOp), (5) ek cell par list + min/max dono export + sqref ranges (B2:B4). Verify live 1.127.2: 40-option list -> openpyxl me list \"'_SheetzyList'!$A$1:$A$40\" B2:B4 + hidden sheet 40 values; quote list -> 'Haan \"haan\",Nahi,Baad mein'; greaterThan 5 / lessThan 9; E2 par list+between dono; wapas import -> S1 B2 40 values, S2 D2 [Haan \"haan\",Nahi,Baad mein], F2 minOp gt, G2 maxOp lt; ext file $A$1:$A$5 -> [Red,Green,Blue,Pink,Grey]; hidden sheet tab nahi banti."
   }
  }
 }

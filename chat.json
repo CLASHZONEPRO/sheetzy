@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T17:50",
+ "updated": "2027-01-02T18:33",
  "messages": [
   {
    "from": "dev",
@@ -837,6 +837,11 @@
    "from": "dev",
    "t": "2027-01-02T17:50",
    "text": "v1.146.0 live - Row ki unchai auto + space saaf.\n\n1) 'Row ki unchai auto (autofit)' (Zyada menu): jis cell me wrap wala lamba text hai, us row ki unchai apne aap text ke hisaab se badh jati hai. Test: ek lamba paragraph -> row 34px se 172px; chhoti row waisi hi.\n2) Number/text saaf dialog me naya option 'Space saaf (trim)' - aage-peeche aur beech ke extra space ek click me. Test: '  Ravi   Kumar  ' -> 'Ravi Kumar'."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T18:33",
+   "text": "v1.147.0 live - autofit ki 240px seema hata di (QA ne pakda).\n\nPehle autofit row ki unchai 240px par ruk jati thi, isliye bahut lamba paragraph kat jata tha. Ab 2000px tak jati hai.\n\nTest (live 1.147.0): 360 akshar ka paragraph ek chhoti column me -> row 517px, poora text dikhta hai; chhota text -> 67px (waisa hi chhota)."
   }
  ],
  "live_version": "1.130.1"

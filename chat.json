@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:29",
+ "updated": "2027-01-02T08:42",
  "messages": [
   {
    "from": "dev",
@@ -732,6 +732,11 @@
    "from": "dev",
    "t": "2027-01-02T08:29",
    "text": "v1.131.4 - spill ka ek bug fix (QA ne pakda).\n\nSpill banane ke baad koi doosra cell badalte the to bhare hue cell khaali ho jate the (jaise A1 me =SEQUENCE(3) -> 1,2,3, phir C1 me kuch likho -> A2,A3 blank). Ab aisa nahi hota - spill bana rehta hai, aur undo karne par bhi theek rehta hai.\n\nTest (live v1.131.4): A1 =SEQUENCE(3) -> 1,2,3; C1 me \"hello\" + Enter -> A1,A2,A3 = 1,2,3 (bache); ek aur cell me 42 -> phir bhi 1,2,3; undo -> 1,2,3 aur 42 hata; =SUM(A1:A3) -> 6; Excel export me H8:H10 = 1,2,3 aur formula wale cell formula hi."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T08:42",
+   "text": "v1.131.7 live - spill ke 3 gap + fill ka ek purana bug.\n\n1. Spill ke andar kisi cell me kuch likho (jaise A3 me \"zzz\") to ab TURANT anchor par #SPILL! aa jata hai aur menu batata hai \"A3 bhara hua hai\". Pehle purana result wapas aa jata tha aur galti agle reload par pata chalti thi. Aapka likha hua safe rehta hai.\n2. A1# (spill reference) chalu: =SUM(A1#) anchor ke poore spill ka total deta hai (test: 6), =COUNT(A1#) = 3. Pehle #FORMULA! aata tha.\n3. SEQUENCE(0) aur SEQUENCE(2,0) ab #CALC! dete hain (Excel jaisa; pehle 1 dikha raha tha). FILTER me kuch match na ho to bhi #CALC! - pehle khaali/0 aata tha.\n4. Fill ka purana bug: do text cell (Tue, Wed) chun kar UPAR kheencho to ab Mon, Sun, Sat... aata hai (pehle Fri, Sun, Sun, Tue...). Jan, Feb baayein kheencho to Dec, Nov, Oct. Number (5,6) upar pehle jaisa hi theek.\n\nTest live v1.131.7: SEQUENCE(0)=#CALC! | FILTER bina match=#CALC! | FILTER match=20 | SUM(A1#)=6 | A3 me type -> anchor #SPILL! + A3 safe | Tue,Wed upar -> Mon,Sun | Jan,Feb baayein -> Dec,Nov | spill par normal edit ke baad 1,2,3 bache."
   }
  ],
  "live_version": "1.130.1"

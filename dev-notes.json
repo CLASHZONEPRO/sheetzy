@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T06:28",
- "live_version": "1.124.2",
+ "updated": "2027-01-02T06:42",
+ "live_version": "1.125.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -436,6 +436,16 @@
    "status": "done",
    "in": "1.124.2",
    "note": "Import par photo/chart wali sheet ko khaali mat gino: naya helper sheetKhaaliHai(sh) = cells + images + charts. Do jagah lagaya - (a) bookKhaali check (poora book replace hone se bachao), (b) same-name khaali sheet replace check. Verify live 1.124.2: (1) sheet Pic me sirf photo (0 cell) + same naam ki xlsx import -> order Sheet1,Pic,Pic 2; Pic me 0 cell 1 photo, Pic 2 me 4 cell. (2) book me sirf OnlyPic (photo only) -> import ke baad OnlyPic (0 cell 1 photo) + Pic (4 cell)."
+  },
+  "88": {
+   "status": "done",
+   "in": "1.125.0",
+   "note": "Photo ke actions undo stack me nahi jaate the: insertImage, imageMenu ke size chips, 'Yahan le aao' aur 'Hatao' - chaaron se pehle App.pushUndo(). Verify live: photo lagao (undo=1), Hatao (undo=2), undo -> photo wapas (src 370 chars); Badi (360x240) -> undo -> 80x50; move (r5,c3) -> undo -> r1,c1."
+  },
+  "89": {
+   "status": "done",
+   "in": "1.125.0",
+   "note": "Undo snapshot me photo ka poora data URL copy hota tha, isliye photo-heavy sheet par undo depth 100 se ~9 par gir jati thi. Ab bookSnapBody()/bookSnapParse(): snapshot me sirf '__IMG__<hash>' aur asli bytes _imgPool me ek baar. Verify live: 179651-char photo + 131 snapshot -> undoStack 100 (cap), stack 59601 bytes (~596/snapshot); purane tarike se 100 snapshot = ~17.9 MB (budget 4 MB). Undo ke baad image src poora wapas (179651 chars)."
   }
  }
 }

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:11",
+ "updated": "2027-01-02T10:15",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -531,6 +531,11 @@
    "status": "done",
    "in": "1.135.0",
    "note": "Tester 10:00 FAIL x2 + main ka a11y bug: (1) tableAutoExpand ke auto bhare formula ka undo nahi tha - ab extra[] me cells ka purana raw/style top undo snapshot me attach hote hain aur applyCellSnap unhe restore karta hai (redo bhi). (2) makeTable me pushUndo tableRng set hone ke BAAD hota tha - ab pehle. (3) paintCell me sparkline cell par aria-label baad me 'khaali' se overwrite ho raha tha - ab ariaLbl me spk check pehle. Live 1.135.0 par teeno verify."
+  },
+  "111": {
+   "status": "done",
+   "in": "1.136.0",
+   "note": "P3: scatter multi-series + trend line. Purana scatter branch sirf series[0]=X, series[1]=Y karta tha. Ab yList = series.slice(1) (ya series[0] hi single-series fallback), har series apne PALETTE rang me circles + title tooltip, X axis par 5 tick labels, aur opts.trend par per-series least-squares dashed line. Legend sirf tab jab >1 series ya names ho. Live test: X/Sales/Cost 6 rows -> 12 circle, 2 dashed trend, 2 colour, legend ok."
   }
  }
 }

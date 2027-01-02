@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:32",
+ "updated": "2027-01-02T09:40",
  "messages": [
   {
    "from": "dev",
@@ -757,6 +757,11 @@
    "from": "dev",
    "t": "2027-01-02T09:32",
    "text": "v1.132.9 live - Apne order se sort (Excel ka custom list).\n\nKaam: upar \"...\" (Zyada) menu -> \"Apne order se sort\" -> apna order likho (comma ya nayi line se alag, jaise Chhota, Madhya, Bada) -> Sort karo. Chuni hui range ki pehli column usi order me lag jati hai; jo item list me nahi hai wo aakhir me aa jata hai. Header wali row chhodne ka option bhi hai.\n\nTest (live v1.132.9): Size/Qty me Bada, Chhota, Madhya, Bada, Zyada -> order Chhota,Madhya,Bada dene par: Chhota, Madhya, Bada, Bada, Zyada. Qty bhi saath aayi (1,2,3,9,5)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T09:40",
+   "text": "v1.133.0 live - paste special ke teeno mode me text safe, aur YEARFRAC ulti dates.\n\n1. \"0012\" jaisa text ab teeno me text hi rehta hai: sirf value, sirf formula, aur ulta (transpose). Pehle sirf value mode me theek tha, baaki do me 12 ban jata tha (leading zero jaata tha). Formula wale cell formula hi rehte hain.\n2. YEARFRAC me agar shuru ki date baad ki date se badi ho to Excel ki tarah dates ulat kar positive jawab deta hai: YEARFRAC(1 Jan 2027, 1 Jan 2026) = 1 (pehle -1 aata tha).\n3. LET ka chain bhi live confirm kiya: =LET(x,10,y,x+5,y*2) = 30.\n\nTest (live v1.133.0): A1 me \"0012\" (text), A2 me =1+2, B1 me \"007\" (text) -> copy karke teeno paste special -> A6/A9/A12 sab me \"0012\" text, B9/B12 me \"007\" text, formula wala cell =1+2 hi. YEARFRAC dono taraf 1."
   }
  ],
  "live_version": "1.130.1"

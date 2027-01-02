@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:32",
+ "updated": "2027-01-02T09:40",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -506,6 +506,11 @@
    "status": "done",
    "in": "1.132.9",
    "note": "Apne order se sort (custom list): T.customSortDialog (textarea + header checkbox) -> T.customSortApply(list, hasHeader). Rank map lowercase; list me na ho to 9999 aur aakhir me alphabetical; poori row (values+style+type) utha kar likhi jati hai. Live test: Bada/Chhota/Madhya/Bada/Zyada + order Chhota,Madhya,Bada -> Chhota,Madhya,Bada,Bada,Zyada (Qty saath)."
+  },
+  "106": {
+   "status": "done",
+   "in": "1.133.0",
+   "note": "Paste special ke formulas aur transpose mode me bhi text safe: source cell type='text' ya valueOf kind='text' ho to target cell.type='text' (formula cell par nahi). Live test: 0012/007 text teeno mode me text rahe. YEARFRAC: s>e hone par dates swap (Excel jaisa) -> YEARFRAC(2027-01-01,2026-01-01)=1 (pehle -1)."
   }
  }
 }

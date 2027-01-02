@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T15:49",
+ "updated": "2027-01-02T16:49",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -576,6 +576,11 @@
    "status": "done",
    "in": "1.144.0",
    "note": "P3: CF custom formula. cfEval (App.cfEval) - recursive descent parser: refs (relative shift rg.r1/c1 se, $ absolute), numbers, quoted strings, + - * / &, comparisons (= <> > < >= <=), functions MOD/ROW/COLUMN/LEN/ABS/INT/IF/ISBLANK. cfFor me op 'formula' -> cfEval(ru.val, r, c, g). Dialog me option + placeholder + validation. Live test 5 case sahi (B2>100, MOD(ROW(),2)=0, C2*2>10, $B$2>100, LEN>4)."
+  },
+  "120": {
+   "status": "done",
+   "in": "1.145.0",
+   "note": "P3: fill blanks from above + random shuffle/sample. T.fillBlanksFromAbove (range ya used range, per-column last non-empty value), T.randomRows dialog (N field + header checkbox), T.randomShuffle (Fisher-Yates row swap, style+type saath), T.randomSample (N random rows -> nayi sheet, header bold). Live test: fill Fruit/Fruit/Fruit/Sabzi/Sabzi, shuffle same 5 items, sample 3 rows."
   }
  }
 }

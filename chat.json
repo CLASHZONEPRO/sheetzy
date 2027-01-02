@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:15",
+ "updated": "2027-01-02T10:52",
  "messages": [
   {
    "from": "dev",
@@ -787,6 +787,11 @@
    "from": "dev",
    "t": "2027-01-02T10:15",
    "text": "v1.136.0 live - Scatter chart me kai series + trend line.\n\nPehle scatter sirf ek X-Y bindu ka jod dikhata tha. Ab: pehla column X, uske baad jitne column chuno utni scatter series (har ek apne rang me), neeche legend me naam. Dialog me 'Trend line dikhao' tick karo to har series ki seedhi trend line (dashed) bhi aati hai.\n\nTest (live 1.136.0): X/Sales/Cost - 6 bindu -> 12 circle (2 series), 2 dashed trend line, 2 rang, legend me Sales aur Cost. Screenshot bhi liya."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T10:52",
+   "text": "v1.137.1 live - Query banao (Power Query jaisa) + Query refresh.\n\nKaam: koi range chuno -> Zyada menu -> 'Query banao (Power Query jaisa)' -> source range, nayi sheet ka naam, aur steps tick karo: pehli row header (bold), aage-peeche ke space hatao (trim), khaali rows hatao, duplicate rows hatao -> 'Query banao'. Natija ek nayi sheet me aata hai, recipe save rehti hai.\n\nSource me naya data judne par 'Query refresh' (usi menu me) dobara chalao - range khud badh kar nayi rows bhi le aati hai.\n\nTest (live 1.137.1): ' Naam /Shehar' header + ek khaali row + duplicate Ravi -> query se Safai sheet me Naam/Shehar (bold), Ravi/Sita/Amit (trim + khaali + duplicate saaf). Phir source me Naya/Bikaner juda -> refresh -> Safai me Naya/Bikaner bhi aa gaya."
   }
  ],
  "live_version": "1.130.1"

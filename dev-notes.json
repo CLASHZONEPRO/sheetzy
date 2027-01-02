@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T09:58",
+ "updated": "2027-01-02T10:03",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -521,6 +521,11 @@
    "status": "done",
    "in": "1.133.5",
    "note": "Tester 9:42 FAIL x3: (1) Duplicate hatao me bachi rows ke formula purani row ka ref pakde rehte the - ab shiftFormula(raw, nRow-oldRow, 0) se apni nayi row follow karte hain (test: a1,b2,a1,b2,c9 -> a,b,c, Dbl 2/4/18). (2) Apne order se sort me bhi wahi - row ke saath formula shift (Chhota/Madhya/Bada -> Dbl 4/6/10). (3) Table me nayi row ke baad undo se tableRng purana nahi hota tha - ab pushUndoCell/applyCellSnap tableRng ka snapshot bhi rakhte hain (undo+redo dono me). Live 1.133.5 par teeno verify."
+  },
+  "109": {
+   "status": "done",
+   "in": "1.134.0",
+   "note": "P3: Combo chart me secondary axis. type==='combo' me secOn = opts.secAxis!==false -> pad.r=52, series[1] ka apna secMin/secMax se ySec() scale, dayen axis line + 5 tick labels line ke rang me, plus opts.y2Title. Dialog me chSec checkbox (default on) + chY2 field. Live test: Sales 52k-72k bars bayen, Margin % 6-13 line dayen, dono theek."
   }
  }
 }

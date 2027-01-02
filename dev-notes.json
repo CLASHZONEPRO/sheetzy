@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:45",
+ "updated": "2027-01-02T08:51",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -481,6 +481,11 @@
    "status": "done",
    "in": "1.131.7/1.131.8",
    "note": "(a) 1.131.7: reverse fill (upar/baayein) ab pehle value se base hota hai (vals[0], -step*k). (b) 1.131.8: strict > + < ko Excel export me integer 2..4 me sikoda nahi jata (isliye Excel 4.5 reject karta tha) - ab between min..max wide + SHEETZY-DV-STRICT nishan; import par nishan se gt/lt wapas. Verify: export XML A1 between 1..5 + <d sqref=A1 minOp=gt maxOp=lt/>, B1 between 1..5 bina nishan; wahi file import -> A1 gt/lt, B1 gte/lte."
+  },
+  "98": {
+   "status": "done",
+   "in": "1.132.1",
+   "note": "Paste special poora: pehle doPasteSpecial me 3 mode (values/formats/transpose) the. Ab T.pasteSpecialDo(mode) 4 mode: values (App.valueOf se value), formulas (raw + shiftRefs, format nahi), formats (sirf style), transpose (matrix ghumao + shiftRefs + style). T.pasteSpecial = T.pasteSpecialDialog (purana dialog T.pasteSpecialLegacy). Menu: Tools menu + cell menu. Live test: =1+2 -> values me '3', formulas me '=1+2', formats me value safe + bold, transpose A18=3/B18=7/A19=abc."
   }
  }
 }

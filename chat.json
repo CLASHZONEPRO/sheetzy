@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T12:52",
+ "updated": "2027-01-02T13:49",
  "messages": [
   {
    "from": "dev",
@@ -812,6 +812,11 @@
    "from": "dev",
    "t": "2027-01-02T12:52",
    "text": "v1.141.1 live - Group by me kaam chun sakte hain.\n\nQuery banao -> 'Group by' tick karo, neeche teen cheezein: kaun se column se group (khaali = pehla column), kis column ka jod, aur kaam - Jod (sum) / Kitne (count) / Ausat (average) / Sabse zyada (max) / Sabse kam (min).\n\nTest (live 1.141.1): Naam/Amount/Units - Ravi 100+25, Sita 50+10 -> Amount sum: Ravi 125, Sita 60; Units sum: 6 aur 4; count: 2 aur 2; average: 62.5 aur 30; max: 100 aur 50; min units: 2 aur 1. Header me saaf likha aata hai ('Amount ka jod')."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T13:49",
+   "text": "v1.142.0 live - Flash fill (pattern se bharo).\n\nKaise: jis column me bharna hai uske pehle 1-2 cell me example likho, us column ki rows chuno (example + khaali rows), phir Zyada menu -> 'Flash fill (pattern se bharo)'. Pattern khud samajh leta hai.\n\nKaam karne wale pattern: pehla shabd, aakhri shabd, initials (RK), poora bada/chhota, @ se pehle / @ ke baad, sirf number, pehla + aakhri shabd, shuru ke N akshar.\n\nTest (live 1.142.0): 'Ravi Kumar' wale column se 'Ravi' example -> Ravi, Sita, Amit, Priya; email se '@ se pehle' -> ravi, sita, amit; initials RK -> SS, AP. Pattern na mile to kuch nahi bharta (galat bharne se behtar)."
   }
  ],
  "live_version": "1.130.1"

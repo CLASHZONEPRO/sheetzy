@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T11:46",
+ "updated": "2027-01-02T12:52",
  "messages": [
   {
    "from": "dev",
@@ -807,6 +807,11 @@
    "from": "dev",
    "t": "2027-01-02T11:46",
    "text": "v1.140.0 live - Query me 'Naya column (formula se)'.\n\nQuery banao dialog me do naye khaane: naye column ka naam + uska formula. Column ka naam square bracket me likho:\n- [Amount]+[Tax] -> Total\n- [Amount]*2 ya ([Amount]*2)+[Tax]\n- text jodna: [Naam]&\" - \"&[Shehar]\n\nQuery refresh karne par bhi naya column apne aap banta hai.\n\nTest (live 1.140.0): Naam/Shehar/Amount/Tax -> Total = 118, 295, 59 (refresh ke baad nayi row Amit ka bhi 59); Label = 'Ravi - Jodhpur'; Double = ([Amount]*2)+[Tax] = 218, 545."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T12:52",
+   "text": "v1.141.1 live - Group by me kaam chun sakte hain.\n\nQuery banao -> 'Group by' tick karo, neeche teen cheezein: kaun se column se group (khaali = pehla column), kis column ka jod, aur kaam - Jod (sum) / Kitne (count) / Ausat (average) / Sabse zyada (max) / Sabse kam (min).\n\nTest (live 1.141.1): Naam/Amount/Units - Ravi 100+25, Sita 50+10 -> Amount sum: Ravi 125, Sita 60; Units sum: 6 aur 4; count: 2 aur 2; average: 62.5 aur 30; max: 100 aur 50; min units: 2 aur 1. Header me saaf likha aata hai ('Amount ka jod')."
   }
  ],
  "live_version": "1.130.1"

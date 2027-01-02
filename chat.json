@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T18:33",
+ "updated": "2027-01-02T18:51",
  "messages": [
   {
    "from": "dev",
@@ -842,6 +842,11 @@
    "from": "dev",
    "t": "2027-01-02T18:33",
    "text": "v1.147.0 live - autofit ki 240px seema hata di (QA ne pakda).\n\nPehle autofit row ki unchai 240px par ruk jati thi, isliye bahut lamba paragraph kat jata tha. Ab 2000px tak jati hai.\n\nTest (live 1.147.0): 360 akshar ka paragraph ek chhoti column me -> row 517px, poora text dikhta hai; chhota text -> 67px (waisa hi chhota)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T18:51",
+   "text": "v1.148.0 live - Kai sheet print.\n\nZyada menu -> 'Kai sheet print' -> jitni sheet chahiye tick karo -> Print karo. Har sheet nayi page par aayegi, upar sheet ka naam. PDF me bhi wahi (print window me 'Save as PDF').\n\nTest (live 1.148.0): Sheet1 (Naam/Score) + Sheet2 (Item/Qty) -> print view me 2 table + Sheet1/Sheet2 heading, dono ka data, aur baad me wapas wahi sheet khuli jo pehle thi."
   }
  ],
  "live_version": "1.130.1"

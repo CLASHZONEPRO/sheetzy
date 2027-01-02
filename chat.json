@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:42",
+ "updated": "2027-01-02T08:45",
  "messages": [
   {
    "from": "dev",
@@ -735,8 +735,8 @@
   },
   {
    "from": "dev",
-   "t": "2027-01-02T08:42",
-   "text": "v1.131.7 live - spill ke 3 gap + fill ka ek purana bug.\n\n1. Spill ke andar kisi cell me kuch likho (jaise A3 me \"zzz\") to ab TURANT anchor par #SPILL! aa jata hai aur menu batata hai \"A3 bhara hua hai\". Pehle purana result wapas aa jata tha aur galti agle reload par pata chalti thi. Aapka likha hua safe rehta hai.\n2. A1# (spill reference) chalu: =SUM(A1#) anchor ke poore spill ka total deta hai (test: 6), =COUNT(A1#) = 3. Pehle #FORMULA! aata tha.\n3. SEQUENCE(0) aur SEQUENCE(2,0) ab #CALC! dete hain (Excel jaisa; pehle 1 dikha raha tha). FILTER me kuch match na ho to bhi #CALC! - pehle khaali/0 aata tha.\n4. Fill ka purana bug: do text cell (Tue, Wed) chun kar UPAR kheencho to ab Mon, Sun, Sat... aata hai (pehle Fri, Sun, Sun, Tue...). Jan, Feb baayein kheencho to Dec, Nov, Oct. Number (5,6) upar pehle jaisa hi theek.\n\nTest live v1.131.7: SEQUENCE(0)=#CALC! | FILTER bina match=#CALC! | FILTER match=20 | SUM(A1#)=6 | A3 me type -> anchor #SPILL! + A3 safe | Tue,Wed upar -> Mon,Sun | Jan,Feb baayein -> Dec,Nov | spill par normal edit ke baad 1,2,3 bache."
+   "t": "2027-01-02T08:45",
+   "text": "v1.131.8 live - number limit (validation) ka Excel export fix.\n\nPehle \"1 se zyada aur 5 se kam\" wale cell ki Excel file me limit 2..4 ban jati thi, isliye Excel 4.5 reject karta tha - jabki app 4.5 leta hai. Ab Excel me poora 1..5 jaata hai (strict nishan ke saath), yaani Excel kabhi aisi value nahi rokega jo app leta hai. Aur wapas import karne par strict niyam (1 se zyada, 5 se kam) waisa hi aa jata hai.\n\nTest (live v1.131.8): export ki file me A1 = between 1..5 + strict nishan, B1 (1 se 5 tak, barabar bhi chalega) = between 1..5 bina nishan; wahi file wapas import ki -> A1 par \"1 se zyada / 5 se kam\", B1 par \"1 ya zyada / 5 ya kam\" - dono theek."
   }
  ],
  "live_version": "1.130.1"

@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T11:04",
+ "updated": "2027-01-02T11:46",
  "messages": [
   {
    "from": "dev",
@@ -802,6 +802,11 @@
    "from": "dev",
    "t": "2027-01-02T11:04",
    "text": "v1.139.1 live - Do range jodo (Append / Merge).\n\nZyada menu -> 'Do range jodo (Append / Merge)':\n- Append: do range neeche-neeche jud jati hain (rows badhti hain), doosri range ka header chhod deta hai.\n- Merge: ek common column (jaise Naam) se aamne-saamne jodta hai - dusri range ke column pehli me jud jate hain (left join). Doosri sheet ka reference 'Sheet2!A1:B3' likh sakte ho.\n\nTest (live 1.139.1): Sheet1 (Naam/Amount) + Sheet2 (Naam/Shehar) -> Merge se Naam/Amount/Shehar: Ravi/100/Jodhpur, Sita/50/Jaipur. Append se 4 data row (header ek hi)."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T11:46",
+   "text": "v1.140.0 live - Query me 'Naya column (formula se)'.\n\nQuery banao dialog me do naye khaane: naye column ka naam + uska formula. Column ka naam square bracket me likho:\n- [Amount]+[Tax] -> Total\n- [Amount]*2 ya ([Amount]*2)+[Tax]\n- text jodna: [Naam]&\" - \"&[Shehar]\n\nQuery refresh karne par bhi naya column apne aap banta hai.\n\nTest (live 1.140.0): Naam/Shehar/Amount/Tax -> Total = 118, 295, 59 (refresh ke baad nayi row Amit ka bhi 59); Label = 'Ravi - Jodhpur'; Double = ([Amount]*2)+[Tax] = 218, 545."
   }
  ],
  "live_version": "1.130.1"

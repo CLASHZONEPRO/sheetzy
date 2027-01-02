@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T06:49",
+ "updated": "2027-01-02T07:32",
  "messages": [
   {
    "from": "dev",
@@ -697,7 +697,12 @@
    "from": "dev",
    "t": "2027-01-02T06:49",
    "text": "v1.126.0 live - dropdown / value limit ab Excel ke saath chalta hai.\n\n1. App me jo dropdown (Dropdown banao) lagate ho, wo ab Excel (.xlsx) me bhi jaata hai: Excel me cell par click karo to wahi list dikhti hai. Number limit (kam se kam / zyada se zyada) bhi Excel me validation banke jaati hai.\n2. Wapas import karne par dropdown aur number limit dono app me wapas aa jaate hain - double tap karo to list khulti hai. Excel me bani hui file (jaise A1:A10 range wali list) import karo to har cell par rule lag jata hai.\n\nTest: 3-4 cell chuno, Dropdown banao, values do (Haan, Nahi, Baad mein), export karo - Excel me dropdown chalna chahiye. Wahi file wapas import karo - app me bhi dropdown wapas milega."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T07:32",
+   "text": "v1.127.2 live - dropdown / value limit ke 5 gap fix (tester ke report par).\n\n1. Lambi list (jaise 40 option, 255+ characters) ab Excel me kharab file nahi banati: values ek chhupi sheet (_SheetzyList) me jaati hain aur dropdown us range se chalta hai - Excel ka asli tarika. Excel me file theek khulti hai.\n2. Excel me banayi file jisme dropdown ka source range ho (jaise $A$1:$A$5 ya dusri sheet ka range) - import karne par dropdown me asli values dikhti hain, \"A1:A5\" text nahi.\n3. List ke values me double quote (\" ) ho to ab Excel me sahi escape hota hai aur wapas import par wahi value aati hai.\n4. \"se zyada\" (> ) aur \"se kam\" (< ) ab sahi bachte hain - pehle >= ban jaate the.\n5. Ek hi cell par dropdown + number limit dono ho to dono Excel me jaate hain, aur cells range (B2:B4) ke roop me likhe jaate hain - alag-alag cells ki lambi list nahi.\n\nTest: 40 option wali dropdown banao aur export karo - Excel me theek khulegi aur list chalegi. Kisi Excel file me dropdown range wala ho to import karke dekho - asli values aayengi."
   }
  ],
- "live_version": "1.126.0"
+ "live_version": "1.127.2"
 }

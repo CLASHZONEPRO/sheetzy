@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T16:49",
+ "updated": "2027-01-02T17:50",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -581,6 +581,11 @@
    "status": "done",
    "in": "1.145.0",
    "note": "P3: fill blanks from above + random shuffle/sample. T.fillBlanksFromAbove (range ya used range, per-column last non-empty value), T.randomRows dialog (N field + header checkbox), T.randomShuffle (Fisher-Yates row swap, style+type saath), T.randomSample (N random rows -> nayi sheet, header bold). Live test: fill Fruit/Fruit/Fruit/Sabzi/Sabzi, shuffle same 5 items, sample 3 rows."
+  },
+  "121": {
+   "status": "done",
+   "in": "1.146.0",
+   "note": "P3: autofit rows + trim. T.autofitRows: chuni range (ya used range) me wrap wale ya newline wale cells ke liye per-column chars/line (colW-8)/7.4 se lines nikaal kar rowH = min(240, 22+lines*15). T.cleanApply me 'trim' mode (s+space collapse + trim). Menu: Zyada -> autofit. Live test: row 34->172, non-wrap same, trim sahi."
   }
  }
 }

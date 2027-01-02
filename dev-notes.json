@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:15",
+ "updated": "2027-01-02T10:52",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -536,6 +536,11 @@
    "status": "done",
    "in": "1.136.0",
    "note": "P3: scatter multi-series + trend line. Purana scatter branch sirf series[0]=X, series[1]=Y karta tha. Ab yList = series.slice(1) (ya series[0] hi single-series fallback), har series apne PALETTE rang me circles + title tooltip, X axis par 5 tick labels, aur opts.trend par per-series least-squares dashed line. Legend sirf tab jab >1 series ya names ho. Live test: X/Sales/Cost 6 rows -> 12 circle, 2 dashed trend, 2 colour, legend ok."
+  },
+  "112": {
+   "status": "done",
+   "in": "1.137.1",
+   "note": "P3: Power Query basic. book.queries = [{src,sheet,steps,out,at}]. T.queryBuild(srcRef,steps,outName): displayText se matrix, qApplySteps (trim, dropEmpty, dedupe, header bold), nayi sheet banao + tab. T.queryRefresh: har saved query dobara chala kar out sheet ka cells replace karta hai, aur v1.137.1 me source range neeche badhi rows tak khud extend hoti hai (warna refresh purana data deta). Menu: Zyada -> 'Query banao' + 'Query refresh'. Live test: dirty data (space, blank row, dup) -> clean sheet; naya row -> refresh me aaya."
   }
  }
 }

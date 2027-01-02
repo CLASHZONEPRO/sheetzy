@@ -1,6 +1,6 @@
 {
- "updated": "2027-01-02T07:47",
- "live_version": "1.128.2",
+ "updated": "2027-01-02T07:54",
+ "live_version": "1.129.0",
  "bugs": {
   "1": {
    "status": "fixed",
@@ -461,6 +461,11 @@
    "status": "done",
    "in": "1.128.0",
    "note": "Validation entry par lagti hi nahi thi (sirf export me). Ab App.validationCheck(r,c,text) App.commitEdit me: list wale cell me typed value list me na ho to reject + toast ('Is cell me sirf list ki values: ...'), number limit se bahar ho to reject + toast ('Is cell me 10 se 100 ke beech value chahiye' / 'se zyada' / 'se kam'), khaali value = clear allowed, formula chhod diya. Note: App.validationFor sirf list wali rules deta hai, isliye check seedha sh.validations map se padhta hai (1.128.1 fix). Verify live 1.128.2: B2 (10..100) me 500 -> raw '', editor khula, toast; 50 -> 50; 10 -> 10; D2 (list) me 'Galat' -> raw '', toast list wali; 'Nahi' -> Nahi; khaali -> clear."
+  },
+  "93": {
+   "status": "done",
+   "in": "1.129.0",
+   "note": "Fill handle series me source cell ka format/style nahi jaata tha (date/currency/percent fill hone par number dikhte the). Ab copyCellStyle(srcR,srcC,dstR,dstC) har fill (neeche/upar/daayein/baayein) me chalta hai - style keys copy + cell.type. Saath me weekday/month series case-insensitive (mon -> tue/wed, MON -> TUE, case preserve). Verify live 1.129.0: dates fill -> '03/01/2026','04/01/2026','05/01/2026'; currency -> ₹300/₹400/₹500; percent -> 30%/40%/50%; mon -> tue,wed,thu; 1,2 -> 3,4,5; Item 1 -> Item 2,3."
   }
  }
 }

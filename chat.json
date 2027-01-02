@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T10:52",
+ "updated": "2027-01-02T10:56",
  "messages": [
   {
    "from": "dev",
@@ -792,6 +792,11 @@
    "from": "dev",
    "t": "2027-01-02T10:52",
    "text": "v1.137.1 live - Query banao (Power Query jaisa) + Query refresh.\n\nKaam: koi range chuno -> Zyada menu -> 'Query banao (Power Query jaisa)' -> source range, nayi sheet ka naam, aur steps tick karo: pehli row header (bold), aage-peeche ke space hatao (trim), khaali rows hatao, duplicate rows hatao -> 'Query banao'. Natija ek nayi sheet me aata hai, recipe save rehti hai.\n\nSource me naya data judne par 'Query refresh' (usi menu me) dobara chalao - range khud badh kar nayi rows bhi le aati hai.\n\nTest (live 1.137.1): ' Naam /Shehar' header + ek khaali row + duplicate Ravi -> query se Safai sheet me Naam/Shehar (bold), Ravi/Sita/Amit (trim + khaali + duplicate saaf). Phir source me Naya/Bikaner juda -> refresh -> Safai me Naya/Bikaner bhi aa gaya."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T10:56",
+   "text": "v1.138.0 live - Query me Unpivot aur Group by.\n\nUnpivot: chaudi sheet (Naam | Jan | Feb | Mar) ko lamba karo - pehla column key, baaki column Column/Value jodi me. Khaali cell chhod deta hai. Group by: pehle column ke hisaab se jod - jaise Ravi 100+25=125, Sita 50+10=60.\n\nDono 'Query banao' dialog ke naye checkbox hain.\n\nTest (live 1.138.0): Naam/Jan/Feb/Mar -> Lamba sheet me Naam/Column/Value (Ravi Jan 10, Feb 20, Mar 30; Sita Jan 5, Mar 15 - Feb khaali tha). Naam/Amount -> Jod sheet me Ravi 125, Sita 60."
   }
  ],
  "live_version": "1.130.1"

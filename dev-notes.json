@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T17:50",
+ "updated": "2027-01-02T18:33",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -586,6 +586,11 @@
    "status": "done",
    "in": "1.146.0",
    "note": "P3: autofit rows + trim. T.autofitRows: chuni range (ya used range) me wrap wale ya newline wale cells ke liye per-column chars/line (colW-8)/7.4 se lines nikaal kar rowH = min(240, 22+lines*15). T.cleanApply me 'trim' mode (s+space collapse + trim). Menu: Zyada -> autofit. Live test: row 34->172, non-wrap same, trim sahi."
+  },
+  "122": {
+   "status": "done",
+   "in": "1.147.0",
+   "note": "QA FAIL (chhota): autofit ka 240px cap bahut lamba paragraph kaat deta tha. Ab Math.min(2000, 22+lines*15). Live test: 360 akshar -> 517px, chhota text -> 67px."
   }
  }
 }

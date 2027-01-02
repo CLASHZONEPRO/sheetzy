@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:24",
+ "updated": "2027-01-02T08:29",
  "messages": [
   {
    "from": "dev",
@@ -727,6 +727,11 @@
    "from": "dev",
    "t": "2027-01-02T08:24",
    "text": "v1.131.3 live - spill support (Excel jaisa).\n\nAb SEQUENCE, UNIQUE, FILTER, SORT, SORTBY, TRANSPOSE, TEXTSPLIT, HSTACK, VSTACK, TOCOL, TAKE, DROP ka result aas-paas ke cell khud bharta hai - formula ek cell me, data range me.\nJaise: =SEQUENCE(3) likho to 1,2,3 neeche tak; =UNIQUE(A1:A10) se sirf alag values; =SORT(A1:A10,1,-1) se ulta sorted; =FILTER(B1:B10,A1:A10>25) se chhanti hui rows.\n\nSpill hone par toast batata hai kitne cell bhare (jaise \"Spill: F60 (3 cell) bhare\"). Us cell par right-click karo to:\n- \"Spill ko value bana do\" - sab aam cell ban jayenge (formula hat jayega, data rahega)\n- \"Spill hatao\" - formula aur bhare hue cell saaf\nAgar spill ki jagah pehle se koi cell bhara ho to #SPILL! dikhta hai, aur menu batata hai kaunsa cell rok raha hai.\n\nExcel file me spill wala cell value ban kar jata hai (warna Excel me #SPILL! aata hai); baaki formulas waise hi jaate hain.\n\nTest (live v1.131.3): SEQUENCE 1,2,3 | UNIQUE a,b,c | FILTER sahi rows | SORT 40,30,20,10 | SUM(spill range)=6 | conflict par #SPILL! aur data safe | value-banao aur hatao dono theek | export me H8:H10 = 1,2,3 aur A3 ka formula bacha."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T08:29",
+   "text": "v1.131.4 - spill ka ek bug fix (QA ne pakda).\n\nSpill banane ke baad koi doosra cell badalte the to bhare hue cell khaali ho jate the (jaise A1 me =SEQUENCE(3) -> 1,2,3, phir C1 me kuch likho -> A2,A3 blank). Ab aisa nahi hota - spill bana rehta hai, aur undo karne par bhi theek rehta hai.\n\nTest (live v1.131.4): A1 =SEQUENCE(3) -> 1,2,3; C1 me \"hello\" + Enter -> A1,A2,A3 = 1,2,3 (bache); ek aur cell me 42 -> phir bhi 1,2,3; undo -> 1,2,3 aur 42 hata; =SUM(A1:A3) -> 6; Excel export me H8:H10 = 1,2,3 aur formula wale cell formula hi."
   }
  ],
  "live_version": "1.130.1"

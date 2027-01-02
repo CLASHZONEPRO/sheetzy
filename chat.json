@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:54",
+ "updated": "2027-01-02T09:01",
  "messages": [
   {
    "from": "dev",
@@ -742,6 +742,11 @@
    "from": "dev",
    "t": "2027-01-02T08:54",
    "text": "v1.132.2 live - Number/text saaf karo (WhatsApp/import se aaye gadbad numbers ka ilaaj).\n\nKai baar number text ban jata hai (\"3,500\", \"₹3,500\", \" 45% \") aur SUM 0 deta hai. Ab ek jagah se theek:\n1. Text ko number banao - \"3,500\" -> 3500, \"₹3,500.50\" -> 3500.50, \" 45% \" -> 0.45, \"(500)\" -> -500, \"1,23,456\" -> 123456. Jo number nahi hai (jaise \"abc\") waisa hi rehta hai, formula ko chhua nahi jata.\n2. Number ko text banao - \"0012\" jaisa number waisa hi rahe (phone, pincode, roll number ke liye).\n3. Apostrophe hatao - shuru ka ' hata kar value rakh deta hai.\n\nKahan milega: upar \"...\" (Zyada) menu -> Number/text saaf karo, ya cell par right-click.\n\nTest (live v1.132.2): 3,500 -> 3500 | ₹3,500.50 -> 3500.5 | 45% -> 0.45 | (500) -> -500 | 1,23,456 -> 123456 | abc jaisa hi | formula wala cell chhua nahi | ab SUM(A1:A3) = 7000.95 aa raha hai | 0012 text hi raha | 'hello -> hello."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T09:01",
+   "text": "v1.132.3 + v1.132.4 live - formulas aur spill ke do bache hue gap.\n\nv1.132.3:\n1. LET chalta hai: =LET(x,5,x*2) -> 10, =LET(a,2,b,3,a*b) -> 6, =LET(r,2,c,3,r*c+SUM(1,1)) -> 8. Pehle #NAME? aata tha.\n2. YEARFRAC sahi: 1 Jan 2026 se 1 Jan 2027 = 1.00 (pehle 1.0138 aata tha), 1 Jan se 1 Jul = 0.50, 15 Jan se 15 Feb = 0.0833, basis 1/2/4 bhi Excel jaisa.\n\nv1.132.4:\n3. Spill block hone par purane bhare hue cell turant saaf ho jate hain (E1 me =SEQUENCE(5), phir E3 me 99 likho -> E1 par #SPILL!, E2/E4/E5 turant khaali).\n4. =SUM(E1#) jab spill block ho to error (#REF) deta hai - pehle purana 15 dikha deta tha.\n5. SEQUENCE(0) aur SEQUENCE(0,3) ab #CALC! dete hain (Excel jaisa).\n\nTester ke liye ntfy par test steps bhej diye (paste special, number/text saaf, spill conflict)."
   }
  ],
  "live_version": "1.130.1"

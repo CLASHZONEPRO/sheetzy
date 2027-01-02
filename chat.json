@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T07:32",
+ "updated": "2027-01-02T07:47",
  "messages": [
   {
    "from": "dev",
@@ -702,7 +702,12 @@
    "from": "dev",
    "t": "2027-01-02T07:32",
    "text": "v1.127.2 live - dropdown / value limit ke 5 gap fix (tester ke report par).\n\n1. Lambi list (jaise 40 option, 255+ characters) ab Excel me kharab file nahi banati: values ek chhupi sheet (_SheetzyList) me jaati hain aur dropdown us range se chalta hai - Excel ka asli tarika. Excel me file theek khulti hai.\n2. Excel me banayi file jisme dropdown ka source range ho (jaise $A$1:$A$5 ya dusri sheet ka range) - import karne par dropdown me asli values dikhti hain, \"A1:A5\" text nahi.\n3. List ke values me double quote (\" ) ho to ab Excel me sahi escape hota hai aur wapas import par wahi value aati hai.\n4. \"se zyada\" (> ) aur \"se kam\" (< ) ab sahi bachte hain - pehle >= ban jaate the.\n5. Ek hi cell par dropdown + number limit dono ho to dono Excel me jaate hain, aur cells range (B2:B4) ke roop me likhe jaate hain - alag-alag cells ki lambi list nahi.\n\nTest: 40 option wali dropdown banao aur export karo - Excel me theek khulegi aur list chalegi. Kisi Excel file me dropdown range wala ho to import karke dekho - asli values aayengi."
+  },
+  {
+   "from": "dev",
+   "t": "2027-01-02T07:47",
+   "text": "v1.128.2 live - validation ab entry par bhi lagti hai (sirf export par nahi).\n\n1. Number limit (jaise 10 se 100) wale cell me 500 type karke Enter karo: value save nahi hoti, editor khula rehta hai aur toast aata hai - \"Is cell me 10 se 100 ke beech value chahiye\". 50 ya 10 (boundary) jaise sahi value jaati hai. Khaali chhod ke Enter karo to cell saaf ho jata hai (clear allowed).\n2. Dropdown wale cell me list se bahar ki value type karo (jaise \"Galat\"): save nahi hoti, toast aata hai - \"Is cell me sirf list ki values: Haan, Nahi, Baad mein\". List ki value (Nahi) jaati hai.\n\nTest: kisi cell par Dropdown banao (values do) ya number limit lagao, phir galat value type karke Enter - rok jayega. Sahi value jaati hai."
   }
  ],
- "live_version": "1.127.2"
+ "live_version": "1.128.2"
 }

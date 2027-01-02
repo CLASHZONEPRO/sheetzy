@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-02T08:24",
+ "updated": "2027-01-02T08:29",
  "live_version": "1.130.1",
  "bugs": {
   "1": {
@@ -475,7 +475,7 @@
   "95": {
    "status": "done",
    "in": "1.131.3",
-   "note": "Spill support: App.applySpills() recalc ke baad array result wale cell (SEQUENCE/UNIQUE/FILTER/SORT/SORTBY/TRANSPOSE/TEXTSPLIT/HSTACK/VSTACK/TOCOL/TAKE/DROP) apne aas-paas ke cell bharte hain (cell.spillOf marker), anchor par cell.spill {rows,cols,conflict,at}. Conflict par #SPILL! + menu me kaunsa cell ruk raha hai. Engine ke ctxFor.getVal me array value -> pehla element (warna SUM(F60:F62) double gin leta tha: 6 ki jagah 11). Export me anchor value ban jata hai. Toast: kitne cell bhare. Right-click: spillFreeze (value bana do) / spillClear (hatao)."
+   "note": "Spill support: App.applySpills() recalc ke baad array result wale cell (SEQUENCE/UNIQUE/FILTER/SORT/SORTBY/TRANSPOSE/TEXTSPLIT/HSTACK/VSTACK/TOCOL/TAKE/DROP) apne aas-paas ke cell bharte hain (cell.spillOf marker), anchor par cell.spill {rows,cols,conflict,at}. Conflict par #SPILL! + menu me kaunsa cell ruk raha hai. Engine ke ctxFor.getVal me array value -> pehla element (warna SUM(F60:F62) double gin leta tha: 6 ki jagah 11). Export me anchor value ban jata hai. Toast: kitne cell bhare. Right-click: spillFreeze (value bana do) / spillClear (hatao). | v1.131.4: QA FAIL - spill ke baad doosra edit karne par children khaali ho jate the (applySpills sirf res.v array dekhta tha, par anchor ka v scalar kar diya gaya tha). Ab res.v array na ho to res.spillV use hota hai (cell raw '=' check ke saath). Live verify: edit ke baad 1,2,3 bache, undo theek, SUM=6, export values."
   },
   "96": {
    "status": "open",
